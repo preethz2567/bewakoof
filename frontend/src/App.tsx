@@ -9,11 +9,19 @@ import { CartDrawerProvider } from "./context/CartDrawerContext";
 import { CartPage } from "./pages/CartPage";
 import { DevUiPage } from "./pages/DevUiPage";
 import { LoginPage } from "./pages/LoginPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
 import { OrderDetailPage } from "./pages/OrderDetailPage";
 import { OrdersPage } from "./pages/OrdersPage";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
 import { ProductListingPage } from "./pages/ProductListingPage";
 import { ProfilePage } from "./pages/ProfilePage";
+import {
+  AboutPage,
+  ContactUsPage,
+  LegalInfoPage,
+  OffersPage,
+  ReturnPolicyPage,
+} from "./pages/StaticInfoPages";
 import { WishlistPage } from "./pages/WishlistPage";
 
 interface HealthResponse {
@@ -211,8 +219,72 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="/contact-us" element={<ContactUsPage />} />
+          <Route path="/return-policy" element={<ReturnPolicyPage />} />
+          <Route path="/about-us" element={<AboutPage />} />
+          <Route
+            path="/campaign/delights-coupons-discounts-offers-sale"
+            element={<OffersPage />}
+          />
+          <Route
+            path="/terms"
+            element={
+              <LegalInfoPage
+                title="Terms & Conditions"
+                subtitle="Bewakoof Rebuilt Hackathon Demo Storefront"
+                sections={[
+                  {
+                    heading: "1. Demo Storefront Usage",
+                    body: "This application is a hackathon recreation built for Reverse.Rebuilt.101. All product listings, coupons, and order tracking flows are simulated for demonstration purposes.",
+                  },
+                  {
+                    heading: "2. Pricing & Coupons",
+                    body: "Displayed prices, MRP, discounts, and coupon codes (SWAGAT, CARGOS100, TRIBE10) are demonstration values and do not represent real commercial transactions.",
+                  },
+                ]}
+              />
+            }
+          />
+          <Route
+            path="/privacy"
+            element={
+              <LegalInfoPage
+                title="Privacy Policy"
+                subtitle="How demo account and session data are handled"
+                sections={[
+                  {
+                    heading: "1. Local & Demo Data",
+                    body: "Guest cart and wishlist items are keyed by a browser X-Session-Id. Recent searches are stored locally in your browser's localStorage and can be cleared anytime.",
+                  },
+                  {
+                    heading: "2. Authentication",
+                    body: "Demo user accounts use JWT authentication against the local Spring Boot backend. Do not enter real personal credentials or payment details.",
+                  },
+                ]}
+              />
+            }
+          />
+          <Route
+            path="/careers"
+            element={
+              <LegalInfoPage
+                title="We are Hiring"
+                subtitle="Join the engineering & design crew behind Bewakoof Rebuilt"
+                sections={[
+                  {
+                    heading: "Open Roles (Demo)",
+                    body: "Full-Stack Engineers (React + Spring Boot), Product Designers, and Merchandising Specialists.",
+                  },
+                  {
+                    heading: "How to Reach Out",
+                    body: "Send your portfolio or GitHub profile to care@bewakoof-rebuilt.local.",
+                  },
+                ]}
+              />
+            }
+          />
           <Route path="/dev/ui" element={<DevUiPage />} />
-          <Route path="*" element={<HelloPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </CartDrawerProvider>
     </AuthProvider>

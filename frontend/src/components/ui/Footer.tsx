@@ -36,6 +36,7 @@ export function Footer({ onSubscribe }: FooterProps) {
             <ul className="space-y-2.5">
               <li><Link to="/contact-us" className="hover:text-white">Contact Us</Link></li>
               <li><Link to="/orders" className="hover:text-white">Track Order</Link></li>
+              <li><Link to="/return-policy" className="hover:text-white">Return &amp; Exchange Policy</Link></li>
               <li><Link to="/orders?status=returned" className="hover:text-white">Return Order</Link></li>
               <li><Link to="/contact-us" className="hover:text-white">Cancel Order</Link></li>
             </ul>
