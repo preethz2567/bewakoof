@@ -18,6 +18,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { fetchProductById } from "../api/catalog";
+import { StyleThisProductSection } from "../components/pdp/StyleThisProductSection";
 import { useCartDrawer } from "../context/CartDrawerContext";
 import {
   useAddToCartMutation,
@@ -610,6 +611,7 @@ export function ProductDetailPage() {
                 </div>
               </div>
             </div>
+            <StyleThisProductSection productId={product.id} />
           </>
         )}
       </main>
