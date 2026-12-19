@@ -1,6 +1,8 @@
 import { Heart, Search, ShoppingBag, Smartphone } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { useCartDrawer } from "../../context/CartDrawerContext";
+import { useCartQuery, useWishlistQuery } from "../../hooks/useCartWishlist";
 
 export type NavbarVariant = "storefront" | "auth" | "checkout";
 
@@ -125,8 +127,8 @@ export function BewakoofWordmark({ light = false }: { light?: boolean }) {
 
 export function Navbar({
   variant = "storefront",
-  cartCount = 0,
-  wishlistCount = 0,
+  cartCount,
+  wishlistCount,
   showUtilityBar = true,
   userName = null,
   searchQuery = "",
@@ -134,6 +136,12 @@ export function Navbar({
 }: NavbarProps) {
   const [activeMenu, setActiveMenu] = useState<"MEN" | "WOMEN" | "ACCESSORIES" | null>(null);
   const [query, setQuery] = useState(searchQuery);
+  const { openDrawer } = useCartDrawer();
+  const { data: cartData } = useCartQuery();
+  const { data: wishlistData } = useWishlistQuery();
+
+  const resolvedCartCount = cartCount ?? cartData?.totalQuantity ?? 0;
+  const resolvedWishlistCount = wishlistCount ?? wishlistData?.totalItems ?? 0;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -247,25 +255,26 @@ export function Navbar({
                 className="relative p-1 text-[#212121] hover:text-black"
               >
                 <Heart className="h-5 w-5" />
-                {wishlistCount > 0 && (
+                {resolvedWishlistCount > 0 && (
                   <span className="absolute -top-0.5 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#fdd835] px-1 text-[10px] font-bold text-black">
-                    {wishlistCount}
+                    {resolvedWishlistCount}
                   </span>
                 )}
               </Link>
 
-              <Link
-                to="/cart"
+              <button
+                type="button"
                 aria-label="Shopping Bag"
-                className="relative p-1 text-[#212121] hover:text-black"
+                onClick={openDrawer}
+                className="relative cursor-pointer p-1 text-[#212121] hover:text-black"
               >
                 <ShoppingBag className="h-5 w-5" />
-                {cartCount > 0 && (
+                {resolvedCartCount > 0 && (
                   <span className="absolute -top-0.5 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#fdd835] px-1 text-[10px] font-bold text-black">
-                    {cartCount}
+                    {resolvedCartCount}
                   </span>
                 )}
-              </Link>
+              </button>
             </div>
           )}
         </div>

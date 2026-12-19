@@ -1,9 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, Route, Routes } from "react-router-dom";
 import { API_BASE_URL } from "./api/catalog";
+import { CartDrawer } from "./components/cart/CartDrawer";
+import { CartDrawerProvider } from "./context/CartDrawerContext";
+import { CartPage } from "./pages/CartPage";
 import { DevUiPage } from "./pages/DevUiPage";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
 import { ProductListingPage } from "./pages/ProductListingPage";
+import { WishlistPage } from "./pages/WishlistPage";
 
 interface HealthResponse {
   status: string;
@@ -102,71 +106,76 @@ function HelloPage() {
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<HelloPage />} />
-      <Route path="/products" element={<ProductListingPage pageTitle="All Products" />} />
-      <Route
-        path="/men-clothing"
-        element={<ProductListingPage presetGender="men" pageTitle="Clothes for Men" />}
-      />
-      <Route
-        path="/women-clothing"
-        element={<ProductListingPage presetGender="women" pageTitle="Women's Clothing" />}
-      />
-      <Route
-        path="/accessories"
-        element={
-          <ProductListingPage
-            presetCategory="accessories"
-            pageTitle="Accessories & Footwear"
-          />
-        }
-      />
-      <Route
-        path="/men-t-shirts"
-        element={<ProductListingPage presetCategory="men-t-shirts" pageTitle="Men's T-Shirts" />}
-      />
-      <Route
-        path="/men-hoodies-sweatshirts"
-        element={
-          <ProductListingPage
-            presetCategory="men-hoodies-sweatshirts"
-            pageTitle="Men's Hoodies & Sweatshirts"
-          />
-        }
-      />
-      <Route
-        path="/men-joggers"
-        element={
-          <ProductListingPage
-            presetCategory="men-joggers"
-            pageTitle="Men's Joggers & Bottoms"
-          />
-        }
-      />
-      <Route
-        path="/women-t-shirts"
-        element={
-          <ProductListingPage
-            presetCategory="women-t-shirts"
-            pageTitle="Women's T-Shirts & Tops"
-          />
-        }
-      />
-      <Route
-        path="/women-hoodies-dresses"
-        element={
-          <ProductListingPage
-            presetCategory="women-hoodies-dresses"
-            pageTitle="Women's Hoodies & Dresses"
-          />
-        }
-      />
-      <Route path="/search" element={<ProductListingPage isSearchPage />} />
-      <Route path="/products/:id" element={<ProductDetailPage />} />
-      <Route path="/p/:id" element={<ProductDetailPage />} />
-      <Route path="/dev/ui" element={<DevUiPage />} />
-      <Route path="*" element={<HelloPage />} />
-    </Routes>
+    <CartDrawerProvider>
+      <CartDrawer />
+      <Routes>
+        <Route path="/" element={<HelloPage />} />
+        <Route path="/products" element={<ProductListingPage pageTitle="All Products" />} />
+        <Route
+          path="/men-clothing"
+          element={<ProductListingPage presetGender="men" pageTitle="Clothes for Men" />}
+        />
+        <Route
+          path="/women-clothing"
+          element={<ProductListingPage presetGender="women" pageTitle="Women's Clothing" />}
+        />
+        <Route
+          path="/accessories"
+          element={
+            <ProductListingPage
+              presetCategory="accessories"
+              pageTitle="Accessories & Footwear"
+            />
+          }
+        />
+        <Route
+          path="/men-t-shirts"
+          element={<ProductListingPage presetCategory="men-t-shirts" pageTitle="Men's T-Shirts" />}
+        />
+        <Route
+          path="/men-hoodies-sweatshirts"
+          element={
+            <ProductListingPage
+              presetCategory="men-hoodies-sweatshirts"
+              pageTitle="Men's Hoodies & Sweatshirts"
+            />
+          }
+        />
+        <Route
+          path="/men-joggers"
+          element={
+            <ProductListingPage
+              presetCategory="men-joggers"
+              pageTitle="Men's Joggers & Bottoms"
+            />
+          }
+        />
+        <Route
+          path="/women-t-shirts"
+          element={
+            <ProductListingPage
+              presetCategory="women-t-shirts"
+              pageTitle="Women's T-Shirts & Tops"
+            />
+          }
+        />
+        <Route
+          path="/women-hoodies-dresses"
+          element={
+            <ProductListingPage
+              presetCategory="women-hoodies-dresses"
+              pageTitle="Women's Hoodies & Dresses"
+            />
+          }
+        />
+        <Route path="/search" element={<ProductListingPage isSearchPage />} />
+        <Route path="/products/:id" element={<ProductDetailPage />} />
+        <Route path="/p/:id" element={<ProductDetailPage />} />
+        <Route path="/cart" element={<CartPage />} />
+        <Route path="/wishlist" element={<WishlistPage />} />
+        <Route path="/dev/ui" element={<DevUiPage />} />
+        <Route path="*" element={<HelloPage />} />
+      </Routes>
+    </CartDrawerProvider>
   );
 }

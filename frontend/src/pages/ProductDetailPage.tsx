@@ -18,6 +18,13 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { fetchProductById } from "../api/catalog";
+import { useCartDrawer } from "../context/CartDrawerContext";
+import {
+  useAddToCartMutation,
+  useCartQuery,
+  useToggleWishlistMutation,
+  useWishlistQuery,
+} from "../hooks/useCartWishlist";
 import {
   Badge,
   Button,
@@ -51,7 +58,12 @@ export function ProductDetailPage() {
   const [imgErrors, setImgErrors] = useState<Record<number, boolean>>({});
   const [selectedColor, setSelectedColor] = useState<string>("");
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
-  const [wishlisted, setWishlisted] = useState(false);
+  const { openDrawer } = useCartDrawer();
+  const { data: cartData } = useCartQuery();
+  const { data: wishlistData } = useWishlistQuery();
+  const addToCartMut = useAddToCartMutation();
+  const toggleWishlistMut = useToggleWishlistMutation();
+  const wishlisted = (wishlistData?.items ?? []).some((p) => p.id === product?.id);
   const [pincode, setPincode] = useState("");
   const [pincodeMsg, setPincodeMsg] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -108,12 +120,28 @@ export function ProductDetailPage() {
     setTimeout(() => setToast(null), 2600);
   };
 
+  const isVariantInCart = Boolean(
+    activeVariant &&
+      cartData?.items.some((i) => i.variantId === activeVariant.id)
+  );
+
   const handleAddToBag = () => {
-    if (!selectedSize) {
+    if (!selectedSize || !activeVariant) {
       showToast("Please select a size first.");
       return;
     }
-    showToast(`Selected ${selectedColor} (${selectedSize}) — Cart wiring in next step!`);
+    addToCartMut.mutate(
+      { variantId: activeVariant.id, quantity: 1 },
+      {
+        onSuccess: () => {
+          showToast(`Added ${selectedColor} (${selectedSize}) to bag!`);
+          openDrawer();
+        },
+        onError: (err) => {
+          showToast(err instanceof Error ? err.message : "Could not add to bag");
+        },
+      }
+    );
   };
 
   const handleCheckPincode = (e: React.FormEvent) => {
@@ -133,7 +161,6 @@ export function ProductDetailPage() {
       <Navbar
         variant="storefront"
         showUtilityBar={false}
-        wishlistCount={wishlisted ? 1 : 0}
         onSearchSubmit={(term) => navigate(`/search?q=${encodeURIComponent(term)}`)}
       />
 
@@ -356,19 +383,58 @@ export function ProductDetailPage() {
 
                 {/* Add to Bag + Wishlist Row */}
                 <div className="flex items-center gap-3 pt-1">
-                  <Button
-                    variant="primary"
-                    size="lg"
-                    fullWidth
-                    leftIcon={<ShoppingBag className="h-4 w-4" />}
-                    onClick={handleAddToBag}
-                  >
-                    ADD TO BAG
-                  </Button>
+                  {isVariantInCart ? (
+                    <Button
+                      variant="success"
+                      size="lg"
+                      fullWidth
+                      onClick={() => navigate("/cart")}
+                    >
+                      GO TO BAG →
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="primary"
+                      size="lg"
+                      fullWidth
+                      loading={addToCartMut.isPending}
+                      leftIcon={<ShoppingBag className="h-4 w-4" />}
+                      onClick={handleAddToBag}
+                    >
+                      ADD TO BAG
+                    </Button>
+                  )}
                   <button
                     type="button"
                     aria-label="Toggle wishlist"
-                    onClick={() => setWishlisted((w) => !w)}
+                    onClick={() =>
+                      toggleWishlistMut.mutate({
+                        productId: product.id,
+                        currentlyWishlisted: wishlisted,
+                        productSnapshot: {
+                          id: product.id,
+                          slug: product.slug,
+                          title: product.title,
+                          brand: product.brand,
+                          collaboration: product.collaboration,
+                          gender: product.gender,
+                          categorySlug: product.category.slug,
+                          categoryName: product.category.name,
+                          fit: product.fit,
+                          pattern: product.pattern,
+                          sellingPrice: product.sellingPrice,
+                          mrp: product.mrp,
+                          discountPercent: product.discountPercent,
+                          ratingAvg: product.ratingAvg,
+                          ratingCount: product.ratingCount,
+                          isBestseller: product.isBestseller,
+                          isNewArrival: product.isNewArrival,
+                          primaryImageUrl: product.images[0]?.url ?? null,
+                          colors,
+                          availableSizes: sizeOptions.map((s) => s.label),
+                        },
+                      })
+                    }
                     className="flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center rounded-[0.5rem] border border-[#e0e0e0] bg-white hover:border-[#212121]"
                   >
                     <Heart

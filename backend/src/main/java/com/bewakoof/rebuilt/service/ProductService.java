@@ -131,7 +131,7 @@ public class ProductService {
         };
     }
 
-    private ProductSummaryDto toSummaryDto(Product p) {
+    public ProductSummaryDto toSummaryDto(Product p) {
         String primaryImage = p.getImages().isEmpty() ? null : p.getImages().getFirst().getUrl();
 
         List<String> sizes = p.getVariants().stream()

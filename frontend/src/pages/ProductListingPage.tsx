@@ -10,6 +10,10 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { fetchCategories, fetchProducts } from "../api/catalog";
 import {
+  useToggleWishlistMutation,
+  useWishlistQuery,
+} from "../hooks/useCartWishlist";
+import {
   Button,
   Footer,
   Navbar,
@@ -55,7 +59,9 @@ export function ProductListingPage({
     price: true,
     size: true,
   });
-  const [wishlistedIds, setWishlistedIds] = useState<number[]>([]);
+  const { data: wishlistData } = useWishlistQuery();
+  const toggleWishlistMut = useToggleWishlistMutation();
+  const wishlistedIds = (wishlistData?.items ?? []).map((p) => p.id);
 
   const category = searchParams.get("category") ?? presetCategory ?? "";
   const minPrice = searchParams.get("minPrice") ?? "";
@@ -140,9 +146,12 @@ export function ProductListingPage({
   );
 
   const toggleWishlist = (id: number) => {
-    setWishlistedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
+    const product = productsData?.items.find((p) => p.id === id);
+    toggleWishlistMut.mutate({
+      productId: id,
+      currentlyWishlisted: wishlistedIds.includes(id),
+      productSnapshot: product,
+    });
   };
 
   return (
@@ -150,7 +159,6 @@ export function ProductListingPage({
       <Navbar
         variant="storefront"
         showUtilityBar={false}
-        wishlistCount={wishlistedIds.length}
         searchQuery={q}
         onSearchSubmit={(term) => navigate(`/search?q=${encodeURIComponent(term)}`)}
       />
