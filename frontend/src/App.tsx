@@ -8,6 +8,7 @@ import { CartDrawerProvider } from "./context/CartDrawerContext";
 import { CartPage } from "./pages/CartPage";
 import { DevUiPage } from "./pages/DevUiPage";
 import { LoginPage } from "./pages/LoginPage";
+import { OrderDetailPage } from "./pages/OrderDetailPage";
 import { OrdersPage } from "./pages/OrdersPage";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
 import { ProductListingPage } from "./pages/ProductListingPage";
@@ -194,6 +195,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <OrdersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/orders/:id"
+            element={
+              <ProtectedRoute>
+                <OrderDetailPage />
               </ProtectedRoute>
             }
           />

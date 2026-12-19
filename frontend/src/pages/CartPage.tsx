@@ -9,10 +9,14 @@ import {
   Truck,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { createOrderFromCartApi, fetchAddressesApi } from "../api/ordersProfile";
 import { Button, Navbar } from "../components/ui";
+import { useAuth } from "../context/AuthContext";
 import {
+  CART_QUERY_KEY,
   useCartQuery,
   useRemoveCartItemMutation,
   useUpdateCartItemMutation,
@@ -22,6 +26,8 @@ const fmt = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
 export function CartPage() {
   const navigate = useNavigate();
+  const qc = useQueryClient();
+  const { isAuthenticated } = useAuth();
   const { data: cart, isLoading } = useCartQuery();
   const updateMut = useUpdateCartItemMutation();
   const removeMut = useRemoveCartItemMutation();
@@ -30,6 +36,47 @@ export function CartPage() {
   const [pincode, setPincode] = useState("");
   const [pincodeMsg, setPincodeMsg] = useState<string | null>(null);
   const [checkoutModalOpen, setCheckoutModalOpen] = useState(false);
+  const [selectedAddressId, setSelectedAddressId] = useState<number | undefined>(
+    undefined
+  );
+  const [orderErr, setOrderErr] = useState<string | null>(null);
+
+  const { data: addresses = [] } = useQuery({
+    queryKey: ["addresses"],
+    queryFn: fetchAddressesApi,
+    enabled: isAuthenticated && checkoutModalOpen,
+  });
+
+  useEffect(() => {
+    if (addresses.length > 0 && selectedAddressId === undefined) {
+      const def = addresses.find((a) => a.isDefault) ?? addresses[0];
+      setSelectedAddressId(def.id);
+    }
+  }, [addresses, selectedAddressId]);
+
+  const placeOrderMut = useMutation({
+    mutationFn: () => createOrderFromCartApi(selectedAddressId),
+    onSuccess: async (order) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: CART_QUERY_KEY }),
+        qc.invalidateQueries({ queryKey: ["orders"] }),
+      ]);
+      setCheckoutModalOpen(false);
+      navigate(`/orders/${order.id}`);
+    },
+    onError: (err: Error) => {
+      setOrderErr(err.message || "Could not place order");
+    },
+  });
+
+  const handleProceed = () => {
+    if (!isAuthenticated) {
+      navigate("/login?src=/cart");
+      return;
+    }
+    setOrderErr(null);
+    setCheckoutModalOpen(true);
+  };
 
   const items = cart?.items ?? [];
   const totalQty = cart?.totalQuantity ?? 0;
@@ -304,7 +351,7 @@ export function CartPage() {
                 variant="primary"
                 size="lg"
                 fullWidth
-                onClick={() => setCheckoutModalOpen(true)}
+                onClick={handleProceed}
               >
                 PROCEED
               </Button>
@@ -332,27 +379,123 @@ export function CartPage() {
       {/* Demo Checkout Modal (No real payment) */}
       {checkoutModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-md rounded-[1rem] bg-white p-6 text-center shadow-2xl">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#e8f5e9] text-[#00c853]">
-              <ShieldCheck className="h-6 w-6" />
+          <div className="w-full max-w-lg rounded-[1rem] bg-white p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#eeeeee] pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e8f5e9] text-[#00c853]">
+                  <ShieldCheck className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-[#212121]">
+                    Confirm Demo Order
+                  </h3>
+                  <p className="text-[11px] text-[#757575]">
+                    No real payment is processed in this hackathon demo.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCheckoutModalOpen(false)}
+                className="rounded p-1 text-[#757575] hover:bg-[#f5f5f5]"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
-            <h3 className="mt-4 text-lg font-bold text-[#212121]">
-              Demo Checkout Ready
-            </h3>
-            <p className="mt-1.5 text-xs text-[#757575]">
-              Bag total: <strong>{fmt(cart?.totalAmount ?? 0)}</strong> ({totalQty}{" "}
-              {totalQty === 1 ? "item" : "items"}). No real payment is processed in this
-              hackathon demo.
-            </p>
-            <Button
-              variant="primary"
-              size="md"
-              fullWidth
-              onClick={() => setCheckoutModalOpen(false)}
-              className="mt-5"
-            >
-              Close
-            </Button>
+
+            <div className="mt-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#757575]">
+                  Select Delivery Address
+                </span>
+                <Link
+                  to="/profile"
+                  className="text-xs font-semibold text-[#42a2a2] hover:underline"
+                >
+                  Manage Addresses
+                </Link>
+              </div>
+
+              {addresses.length === 0 ? (
+                <div className="mt-2 rounded border border-dashed border-[#bdbdbd] bg-[#fafafa] p-3 text-xs text-[#757575]">
+                  No saved addresses found. You can{" "}
+                  <Link
+                    to="/profile"
+                    className="font-bold text-[#212121] underline"
+                  >
+                    add one in Profile
+                  </Link>{" "}
+                  or place with your default account details.
+                </div>
+              ) : (
+                <div className="mt-2 max-h-48 space-y-2 overflow-y-auto pr-1">
+                  {addresses.map((addr) => (
+                    <label
+                      key={addr.id}
+                      className={`flex cursor-pointer items-start gap-2.5 rounded border p-3 text-xs transition ${
+                        selectedAddressId === addr.id
+                          ? "border-[#fdd835] bg-[#fffef5]"
+                          : "border-[#e0e0e0] hover:border-[#bdbdbd]"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="checkoutAddress"
+                        checked={selectedAddressId === addr.id}
+                        onChange={() => setSelectedAddressId(addr.id)}
+                        className="mt-0.5 accent-[#212121]"
+                      />
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-[#212121]">
+                            {addr.fullName}
+                          </span>
+                          <span className="rounded bg-[#f0f0f0] px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#424242]">
+                            {addr.addressType}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[#424242]">
+                          {addr.line1}, {addr.city}, {addr.state} - {addr.pincode}
+                        </p>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="mt-4 flex items-center justify-between rounded bg-[#f7f7f7] px-4 py-3 text-xs">
+              <span className="text-[#757575]">
+                Order Total ({totalQty} {totalQty === 1 ? "item" : "items"})
+              </span>
+              <span className="text-base font-bold text-[#212121]">
+                {fmt(cart?.totalAmount ?? 0)}
+              </span>
+            </div>
+
+            {orderErr && (
+              <p className="mt-3 text-xs font-medium text-[#e53935]">{orderErr}</p>
+            )}
+
+            <div className="mt-5 flex gap-3">
+              <Button
+                variant="outline"
+                size="md"
+                onClick={() => setCheckoutModalOpen(false)}
+                className="flex-1"
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="md"
+                disabled={placeOrderMut.isPending}
+                onClick={() => placeOrderMut.mutate()}
+                className="flex-1"
+              >
+                {placeOrderMut.isPending ? "PLACING ORDER..." : "PLACE DEMO ORDER"}
+              </Button>
+            </div>
           </div>
         </div>
       )}

@@ -29,6 +29,7 @@ interface AuthContextValue {
     phone?: string;
   }) => Promise<UserDto>;
   logout: () => void;
+  updateUser: (nextUser: UserDto) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -92,6 +93,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     qc.invalidateQueries({ queryKey: WISHLIST_QUERY_KEY });
   };
 
+  const updateUser = (nextUser: UserDto) => {
+    setUser(nextUser);
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -102,6 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         signup,
         logout,
+        updateUser,
       }}
     >
       {children}
