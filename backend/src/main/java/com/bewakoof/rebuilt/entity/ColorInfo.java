@@ -23,13 +23,13 @@ public class ColorInfo {
     private String hex;
 
     @Column(nullable = false)
-    private Integer hue;
+    private Short hue;
 
     @Column(nullable = false)
-    private Integer saturation;
+    private Byte saturation;
 
     @Column(nullable = false)
-    private Integer lightness;
+    private Byte lightness;
 
     @Column(name = "is_neutral", nullable = false)
     private Boolean isNeutral;

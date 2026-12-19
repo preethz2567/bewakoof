@@ -1,9 +1,14 @@
 package com.bewakoof.rebuilt.service;
 
 import com.bewakoof.rebuilt.config.StylingEngineProperties;
+import com.bewakoof.rebuilt.dto.CartResponse;
+import com.bewakoof.rebuilt.dto.LookDtos.AlternativeItem;
+import com.bewakoof.rebuilt.dto.LookDtos.AlternativesResponse;
 import com.bewakoof.rebuilt.dto.LookDtos.GeneratedLook;
 import com.bewakoof.rebuilt.dto.LookDtos.LookItem;
 import com.bewakoof.rebuilt.dto.LookDtos.LookResponse;
+import com.bewakoof.rebuilt.dto.LookDtos.RescoreRequest;
+import com.bewakoof.rebuilt.dto.LookDtos.RescoreResponse;
 import com.bewakoof.rebuilt.dto.LookDtos.ScoreBreakdown;
 import com.bewakoof.rebuilt.entity.ColorInfo;
 import com.bewakoof.rebuilt.entity.Product;
@@ -89,16 +94,251 @@ public class LookService {
 
     private final ProductRepository productRepository;
     private final StylingEngineProperties properties;
+    private final CartService cartService;
 
     @Transactional(readOnly = true)
     public LookResponse generateLooks(Long pinnedProductId) {
+        return getLooks(pinnedProductId, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public LookResponse getLooks(Long pinnedProductId, String sessionId, Long userId) {
         List<Product> allProducts = productRepository.findAll();
         Product pinned = allProducts.stream()
                 .filter(p -> p.getId().equals(pinnedProductId))
                 .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + pinnedProductId));
 
-        return generateLooksFromCatalog(pinned, allProducts);
+        LookResponse response = generateLooksFromCatalog(pinned, allProducts);
+        Set<Long> cartProductIds = resolveCartProductIds(sessionId, userId);
+        if (!cartProductIds.isEmpty()) {
+            for (GeneratedLook look : response.getLooks()) {
+                for (LookItem item : look.getItems()) {
+                    item.setInCart(cartProductIds.contains(item.getProductId()));
+                }
+            }
+        }
+        return response;
+    }
+
+    @Transactional(readOnly = true)
+    public AlternativesResponse getAlternatives(
+            Long pinnedProductId,
+            String slotRaw,
+            List<Long> currentItemIds,
+            String templateName,
+            String sessionId,
+            Long userId
+    ) {
+        String slot = normalizeSlot(slotRaw);
+        if (!Set.of("TOP", "BOTTOM", "LAYER", "ACCESSORY", "FOOTWEAR").contains(slot)) {
+            throw new IllegalArgumentException("Invalid slot: " + slotRaw);
+        }
+
+        List<Product> allProducts = productRepository.findAll();
+        Map<Long, Product> byId = new HashMap<>();
+        for (Product p : allProducts) {
+            byId.put(p.getId(), p);
+        }
+
+        Product pinned = byId.get(pinnedProductId);
+        if (pinned == null) {
+            throw new ResourceNotFoundException("Product not found: " + pinnedProductId);
+        }
+
+        LookTemplate template = resolveTemplate(templateName);
+        List<Product> currentProducts = new ArrayList<>();
+        if (currentItemIds != null) {
+            for (Long id : currentItemIds) {
+                Product p = byId.get(id);
+                if (p != null) {
+                    currentProducts.add(p);
+                }
+            }
+        }
+        if (currentProducts.stream().noneMatch(p -> p.getId().equals(pinned.getId()))) {
+            currentProducts.add(pinned);
+        }
+
+        GeneratedLook baseline = evaluateLook(template, pinned, currentProducts);
+        double baselineScore = baseline.getOverallScore();
+
+        Long currentSlotProductId = currentProducts.stream()
+                .filter(p -> slot.equals(normalizeSlot(p.getSlot())))
+                .map(Product::getId)
+                .findFirst()
+                .orElse(null);
+
+        List<Product> baseWithoutSlot = currentProducts.stream()
+                .filter(p -> !slot.equals(normalizeSlot(p.getSlot())))
+                .toList();
+
+        Set<Long> cartProductIds = resolveCartProductIds(sessionId, userId);
+
+        List<AlternativeItem> alternatives = allProducts.stream()
+                .filter(p -> slot.equals(normalizeSlot(p.getSlot())))
+                .filter(p -> isGenderCompatible(pinned.getGender(), p.getGender()))
+                .filter(p -> !p.getId().equals(pinned.getId()))
+                .filter(p -> !p.getId().equals(currentSlotProductId))
+                .map(candidate -> {
+                    List<Product> swapped = new ArrayList<>(baseWithoutSlot);
+                    swapped.add(candidate);
+                    GeneratedLook evaluated = evaluateLook(template, pinned, swapped);
+                    LookItem itemDto = toLookItem(candidate, false);
+                    itemDto.setInCart(cartProductIds.contains(candidate.getId()));
+                    double delta = round1(evaluated.getOverallScore() - baselineScore);
+                    return AlternativeItem.builder()
+                            .item(itemDto)
+                            .newOverallScore(evaluated.getOverallScore())
+                            .scoreDelta(delta)
+                            .scoreBreakdown(evaluated.getScoreBreakdown())
+                            .build();
+                })
+                .sorted(Comparator
+                        .comparingDouble(AlternativeItem::getNewOverallScore).reversed()
+                        .thenComparing(a -> a.getItem().getProductId()))
+                .limit(10)
+                .toList();
+
+        return AlternativesResponse.builder()
+                .pinnedProductId(pinnedProductId)
+                .slot(slot)
+                .templateName(template.name())
+                .baselineScore(baselineScore)
+                .alternatives(alternatives)
+                .build();
+    }
+
+    @Transactional(readOnly = true)
+    public RescoreResponse rescore(RescoreRequest request, String sessionId, Long userId) {
+        List<Product> allProducts = productRepository.findAll();
+        Map<Long, Product> byId = new HashMap<>();
+        for (Product p : allProducts) {
+            byId.put(p.getId(), p);
+        }
+
+        Product pinned = byId.get(request.getPinnedProductId());
+        if (pinned == null) {
+            throw new ResourceNotFoundException("Product not found: " + request.getPinnedProductId());
+        }
+
+        List<Product> selected = new ArrayList<>();
+        Set<Long> seen = new LinkedHashSet<>();
+        for (Long id : request.getItems()) {
+            if (id == null || !seen.add(id)) continue;
+            Product p = byId.get(id);
+            if (p == null) {
+                throw new ResourceNotFoundException("Product not found: " + id);
+            }
+            selected.add(p);
+        }
+        if (seen.add(pinned.getId())) {
+            selected.add(pinned);
+        }
+
+        LookTemplate template = resolveTemplate(request.getTemplateName());
+        GeneratedLook evaluated = evaluateLook(template, pinned, selected);
+
+        Set<Long> cartProductIds = resolveCartProductIds(sessionId, userId);
+        for (LookItem item : evaluated.getItems()) {
+            item.setInCart(cartProductIds.contains(item.getProductId()));
+        }
+
+        return RescoreResponse.builder()
+                .pinnedProductId(pinned.getId())
+                .templateName(template.name())
+                .items(evaluated.getItems())
+                .totalPrice(evaluated.getTotalPrice())
+                .overallScore(evaluated.getOverallScore())
+                .scoreBreakdown(evaluated.getScoreBreakdown())
+                .palette(evaluated.getPalette())
+                .reasons(evaluated.getReasons())
+                .build();
+    }
+
+    private Set<Long> resolveCartProductIds(String sessionId, Long userId) {
+        if ((sessionId == null || sessionId.isBlank()) && userId == null) {
+            return Set.of();
+        }
+        CartResponse cart = cartService.getCart(
+                sessionId != null && !sessionId.isBlank() ? sessionId.trim() : null,
+                userId
+        );
+        if (cart == null || cart.getItems() == null) {
+            return Set.of();
+        }
+        Set<Long> ids = new HashSet<>();
+        for (var item : cart.getItems()) {
+            if (item.getProductId() != null) {
+                ids.add(item.getProductId());
+            }
+        }
+        return ids;
+    }
+
+    private LookTemplate resolveTemplate(String templateName) {
+        if (templateName == null || templateName.isBlank()) {
+            return TEMPLATES.get(0);
+        }
+        return TEMPLATES.stream()
+                .filter(t -> t.name().equalsIgnoreCase(templateName.trim()))
+                .findFirst()
+                .orElse(TEMPLATES.get(0));
+    }
+
+    private GeneratedLook evaluateLook(LookTemplate template, Product pinned, List<Product> products) {
+        List<String> slotOrder = List.of("TOP", "BOTTOM", "LAYER", "ACCESSORY", "FOOTWEAR");
+        List<Product> sorted = new ArrayList<>(products);
+        sorted.sort(Comparator.comparingInt(p -> {
+            int idx = slotOrder.indexOf(normalizeSlot(p.getSlot()));
+            return idx >= 0 ? idx : 99;
+        }));
+
+        List<ScoreBreakdown> breakdowns = new ArrayList<>();
+        for (Product p : sorted) {
+            if (!p.getId().equals(pinned.getId())) {
+                breakdowns.add(scoreCandidate(p, pinned, sorted, template, Map.of()).breakdown());
+            }
+        }
+
+        List<LookItem> items = sorted.stream()
+                .map(p -> toLookItem(p, p.getId().equals(pinned.getId())))
+                .toList();
+
+        List<ColorSpec> paletteSpecs = sorted.stream()
+                .map(LookService::extractColorSpec)
+                .toList();
+
+        List<String> paletteHex = paletteSpecs.stream()
+                .map(ColorSpec::hex)
+                .distinct()
+                .toList();
+
+        BigDecimal totalPrice = sorted.stream()
+                .map(p -> p.getSellingPrice() != null ? p.getSellingPrice() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
+
+        ScoreBreakdown avgBreakdown = averageBreakdowns(breakdowns, paletteSpecs, template.colourStrategy());
+        double overall = round1(computeWeightedScore(avgBreakdown) * 100.0);
+        List<String> reasons = buildReasons(template, sorted, paletteSpecs, avgBreakdown);
+
+        return GeneratedLook.builder()
+                .templateName(template.name())
+                .colourStrategy(template.colourStrategy().name())
+                .items(items)
+                .totalPrice(totalPrice)
+                .overallScore(overall)
+                .scoreBreakdown(ScoreBreakdown.builder()
+                        .colourHarmony(round1(avgBreakdown.getColourHarmony() * 100.0))
+                        .styleTagOverlap(round1(avgBreakdown.getStyleTagOverlap() * 100.0))
+                        .occasionAndFit(round1(avgBreakdown.getOccasionAndFit() * 100.0))
+                        .priceBandProximity(round1(avgBreakdown.getPriceBandProximity() * 100.0))
+                        .tiebreaker(round1(avgBreakdown.getTiebreaker() * 100.0))
+                        .build())
+                .palette(paletteHex)
+                .reasons(reasons)
+                .build();
     }
 
     /**
@@ -493,9 +733,9 @@ public class LookService {
                 return new ColorSpec(
                         ci.getName(),
                         ci.getHex(),
-                        ci.getHue(),
-                        ci.getSaturation(),
-                        ci.getLightness(),
+                        ci.getHue().intValue(),
+                        ci.getSaturation().intValue(),
+                        ci.getLightness().intValue(),
                         Boolean.TRUE.equals(ci.getIsNeutral())
                 );
             }

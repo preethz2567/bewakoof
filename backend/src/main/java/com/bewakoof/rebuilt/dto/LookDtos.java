@@ -1,5 +1,7 @@
 package com.bewakoof.rebuilt.dto;
 
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -41,6 +43,7 @@ public class LookDtos {
     public static class LookItem {
         private String slot;
         private boolean pinned;
+        private boolean inCart;
         private Long productId;
         private String slug;
         private String title;
@@ -67,5 +70,56 @@ public class LookDtos {
         private double occasionAndFit;
         private double priceBandProximity;
         private double tiebreaker;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class AlternativesResponse {
+        private Long pinnedProductId;
+        private String slot;
+        private String templateName;
+        private double baselineScore;
+        private List<AlternativeItem> alternatives;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class AlternativeItem {
+        private LookItem item;
+        private double newOverallScore;
+        private double scoreDelta;
+        private ScoreBreakdown scoreBreakdown;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class RescoreRequest {
+        @NotNull(message = "pinnedProductId is required")
+        private Long pinnedProductId;
+
+        @NotEmpty(message = "items must not be empty")
+        private List<Long> items;
+
+        private String templateName;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class RescoreResponse {
+        private Long pinnedProductId;
+        private String templateName;
+        private List<LookItem> items;
+        private BigDecimal totalPrice;
+        private double overallScore;
+        private ScoreBreakdown scoreBreakdown;
+        private List<String> palette;
+        private List<String> reasons;
     }
 }

@@ -32,7 +32,8 @@ class LookServiceTest {
     void setUp() {
         ProductRepository repo = Mockito.mock(ProductRepository.class);
         StylingEngineProperties props = new StylingEngineProperties();
-        lookService = new LookService(repo, props);
+        CartService cartService = Mockito.mock(CartService.class);
+        lookService = new LookService(repo, props, cartService);
     }
 
     @Test
@@ -126,11 +127,11 @@ class LookServiceTest {
     }
 
     private static List<Product> buildSampleCatalog() {
-        ColorInfo black = ColorInfo.builder().id(1L).name("Jet Black").hex("#111827").hue(221).saturation(39).lightness(11).isNeutral(true).build();
-        ColorInfo white = ColorInfo.builder().id(2L).name("White").hex("#F8FAFC").hue(210).saturation(40).lightness(98).isNeutral(true).build();
-        ColorInfo olive = ColorInfo.builder().id(3L).name("Olive").hex("#3F6212").hue(86).saturation(69).lightness(23).isNeutral(false).build();
-        ColorInfo navy = ColorInfo.builder().id(4L).name("Navy Blue").hex("#1E3A8A").hue(224).saturation(64).lightness(33).isNeutral(false).build();
-        ColorInfo beige = ColorInfo.builder().id(5L).name("Beige").hex("#E7D8C9").hue(30).saturation(38).lightness(85).isNeutral(true).build();
+        ColorInfo black = ColorInfo.builder().id(1L).name("Jet Black").hex("#111827").hue((short) 221).saturation((byte) 39).lightness((byte) 11).isNeutral(true).build();
+        ColorInfo white = ColorInfo.builder().id(2L).name("White").hex("#F8FAFC").hue((short) 210).saturation((byte) 40).lightness((byte) 98).isNeutral(true).build();
+        ColorInfo olive = ColorInfo.builder().id(3L).name("Olive").hex("#3F6212").hue((short) 86).saturation((byte) 69).lightness((byte) 23).isNeutral(false).build();
+        ColorInfo navy = ColorInfo.builder().id(4L).name("Navy Blue").hex("#1E3A8A").hue((short) 224).saturation((byte) 64).lightness((byte) 33).isNeutral(false).build();
+        ColorInfo beige = ColorInfo.builder().id(5L).name("Beige").hex("#E7D8C9").hue((short) 30).saturation((byte) 38).lightness((byte) 85).isNeutral(true).build();
 
         return List.of(
                 makeProduct(1L, "TOP", "OVERSIZED", "STREET", 699, 980, white, List.of("oversized", "graphic", "streetwear")),
