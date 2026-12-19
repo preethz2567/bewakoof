@@ -148,6 +148,22 @@ const MEGA_MENUS: Record<"MEN" | "WOMEN" | "ACCESSORIES", { columns: MegaMenuCol
 };
 
 export function BewakoofWordmark({ light = false }: { light?: boolean }) {
+  const [logoErr, setLogoErr] = useState(false);
+
+  if (!logoErr) {
+    return (
+      <img
+        src="https://images.bewakoof.com/web/ic-desktop-bwkf-trademark-logo.svg"
+        alt="Bewakoof"
+        onError={() => setLogoErr(true)}
+        className={[
+          "h-[19px] w-auto select-none object-contain",
+          light ? "brightness-0 invert" : "",
+        ].join(" ")}
+      />
+    );
+  }
+
   return (
     <span
       className={[
