@@ -46,6 +46,32 @@ export interface LookResponseDto {
   looks: GeneratedLookDto[];
 }
 
+export interface AlternativeItemDto {
+  item: LookItemDto;
+  newOverallScore: number;
+  scoreDelta: number;
+  scoreBreakdown: ScoreBreakdownDto;
+}
+
+export interface AlternativesResponseDto {
+  pinnedProductId: number;
+  slot: string;
+  templateName: string;
+  baselineScore: number;
+  alternatives: AlternativeItemDto[];
+}
+
+export interface RescoreResponseDto {
+  pinnedProductId: number;
+  templateName: string;
+  items: LookItemDto[];
+  totalPrice: number;
+  overallScore: number;
+  scoreBreakdown: ScoreBreakdownDto;
+  palette: string[];
+  reasons: string[];
+}
+
 function lookHeaders(): HeadersInit {
   const headers: Record<string, string> = {
     "X-Session-Id": getSessionId(),
@@ -69,4 +95,46 @@ export async function fetchLooksForProduct(
     throw new Error(err?.message ?? `Failed to load styled looks (${res.status})`);
   }
   return res.json() as Promise<LookResponseDto>;
+}
+
+export async function fetchLookAlternatives(params: {
+  productId: number;
+  slot: string;
+  currentItems: number[];
+  templateName: string;
+}): Promise<AlternativesResponseDto> {
+  const sp = new URLSearchParams();
+  sp.set("productId", String(params.productId));
+  sp.set("slot", params.slot);
+  sp.set("currentItems", params.currentItems.join(","));
+  sp.set("templateName", params.templateName);
+
+  const res = await fetch(`${API_BASE_URL}/api/looks/alternatives?${sp.toString()}`, {
+    headers: lookHeaders(),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => null);
+    throw new Error(err?.message ?? `Failed to load alternatives (${res.status})`);
+  }
+  return res.json() as Promise<AlternativesResponseDto>;
+}
+
+export async function rescoreLookApi(payload: {
+  pinnedProductId: number;
+  items: number[];
+  templateName: string;
+}): Promise<RescoreResponseDto> {
+  const res = await fetch(`${API_BASE_URL}/api/looks/rescore`, {
+    method: "POST",
+    headers: {
+      ...lookHeaders(),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => null);
+    throw new Error(err?.message ?? `Failed to rescore look (${res.status})`);
+  }
+  return res.json() as Promise<RescoreResponseDto>;
 }

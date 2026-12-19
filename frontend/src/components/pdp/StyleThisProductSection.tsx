@@ -1,9 +1,20 @@
-import { useQuery } from "@tanstack/react-query";
-import { Check, Info, Layers, Pin, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import {
+  ArrowRightLeft,
+  Check,
+  Info,
+  Layers,
+  Lock,
+  RotateCcw,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  fetchLookAlternatives,
   fetchLooksForProduct,
+  rescoreLookApi,
   type GeneratedLookDto,
   type LookItemDto,
   type ScoreBreakdownDto,
@@ -53,10 +64,11 @@ function ScoreRing({
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={dashOffset}
+            className="transition-[stroke-dashoffset] duration-500 ease-out"
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-sm font-extrabold leading-none text-[#212121]">
+          <span className="text-sm font-extrabold leading-none text-[#212121] transition-all duration-300">
             {Math.round(clamped)}
           </span>
           <span className="text-[9px] font-bold text-[#757575]">/100</span>
@@ -92,30 +104,31 @@ function ScoreRing({
 function FlatLayItemCard({
   item,
   featured = false,
+  onSwapClick,
 }: {
   item: LookItemDto;
   featured?: boolean;
+  onSwapClick?: (item: LookItemDto) => void;
 }) {
-  return (
-    <Link
-      to={`/products/${item.productId}`}
-      className={[
-        "group relative flex flex-col overflow-hidden rounded-[0.75rem] bg-white transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_20px_rgba(0,0,0,0.08)]",
-        featured
-          ? "border-2 border-[#fdd835] shadow-[0_8px_20px_rgba(253,216,53,0.18)]"
-          : "border border-[#e0e0e0]",
-      ].join(" ")}
-    >
-      {/* Top Slot + Pinned / In-Cart Badges */}
+  const isPinned = item.pinned;
+
+  const content = (
+    <>
+      {/* Top Slot + Lock / Swap Badges */}
       <div className="flex items-center justify-between border-b border-[#f5f5f5] bg-[#fafafa] px-3 py-1.5">
         <span className="text-[10px] font-extrabold tracking-wider text-[#212121] uppercase">
           {item.slot}
         </span>
         <div className="flex items-center gap-1">
-          {item.pinned && (
+          {isPinned ? (
             <span className="inline-flex items-center gap-1 rounded bg-[#fdd835] px-1.5 py-0.5 text-[9px] font-extrabold text-black uppercase">
-              <Pin className="h-2.5 w-2.5" />
-              Pinned
+              <Lock className="h-2.5 w-2.5" />
+              Locked
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded border border-[#e0e0e0] bg-white px-1.5 py-0.5 text-[9px] font-bold text-[#424242] uppercase transition-colors group-hover:border-[#212121] group-hover:bg-[#212121] group-hover:text-white">
+              <ArrowRightLeft className="h-2.5 w-2.5" />
+              Swap
             </span>
           )}
           {item.inCart && (
@@ -153,11 +166,11 @@ function FlatLayItemCard({
       </div>
 
       {/* Name & Price */}
-      <div className="p-3">
+      <div className="p-3 text-left">
         <p className="text-[10px] font-bold text-[#757575] uppercase">
           {item.brand}
         </p>
-        <p className="mt-0.5 line-clamp-2 text-xs font-semibold text-[#212121] group-hover:underline">
+        <p className="mt-0.5 line-clamp-2 text-xs font-semibold text-[#212121]">
           {item.title}
         </p>
         <div className="mt-1.5 flex items-baseline gap-2">
@@ -171,12 +184,46 @@ function FlatLayItemCard({
           )}
         </div>
       </div>
-    </Link>
+    </>
+  );
+
+  if (isPinned) {
+    return (
+      <div
+        className={[
+          "group relative flex flex-col overflow-hidden rounded-[0.75rem] bg-white",
+          featured
+            ? "border-2 border-[#fdd835] shadow-[0_8px_20px_rgba(253,216,53,0.18)]"
+            : "border border-[#e0e0e0]",
+        ].join(" ")}
+      >
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSwapClick?.(item)}
+      className="group relative flex w-full cursor-pointer flex-col overflow-hidden rounded-[0.75rem] border border-[#e0e0e0] bg-white transition-all duration-200 hover:-translate-y-0.5 hover:border-[#212121] hover:shadow-[0_10px_20px_rgba(0,0,0,0.08)]"
+    >
+      {content}
+    </button>
   );
 }
 
 export function StyleThisProductSection({ productId }: { productId: number }) {
   const [activeTabIdx, setActiveTabIdx] = useState(0);
+  const [customLooks, setCustomLooks] = useState<Record<string, GeneratedLookDto>>({});
+  const [swapTarget, setSwapTarget] = useState<LookItemDto | null>(null);
+  const [animatePulse, setAnimatePulse] = useState(false);
+
+  useEffect(() => {
+    setCustomLooks({});
+    setSwapTarget(null);
+    setActiveTabIdx(0);
+  }, [productId]);
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["looks", productId],
@@ -184,13 +231,83 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
     staleTime: 60_000,
   });
 
+  const looks = data?.looks ?? [];
+  const baseLook: GeneratedLookDto | undefined = looks[activeTabIdx] ?? looks[0];
+  const activeLook: GeneratedLookDto | undefined = baseLook
+    ? customLooks[baseLook.templateName] ?? baseLook
+    : undefined;
+  const isCustomized = Boolean(baseLook && customLooks[baseLook.templateName]);
+
+  const currentItemIds = activeLook?.items.map((i) => i.productId) ?? [];
+
+  const { data: altData, isLoading: altLoading } = useQuery({
+    queryKey: [
+      "look-alternatives",
+      productId,
+      swapTarget?.slot,
+      activeLook?.templateName,
+      currentItemIds.join(","),
+    ],
+    queryFn: () =>
+      fetchLookAlternatives({
+        productId,
+        slot: swapTarget!.slot,
+        currentItems: currentItemIds,
+        templateName: activeLook!.templateName,
+      }),
+    enabled: Boolean(swapTarget && activeLook),
+  });
+
+  const rescoreMut = useMutation({
+    mutationFn: (nextItemIds: number[]) =>
+      rescoreLookApi({
+        pinnedProductId: productId,
+        items: nextItemIds,
+        templateName: activeLook!.templateName,
+      }),
+    onSuccess: (rescored) => {
+      if (!activeLook) return;
+      setCustomLooks((prev) => ({
+        ...prev,
+        [activeLook.templateName]: {
+          templateName: rescored.templateName,
+          colourStrategy: activeLook.colourStrategy,
+          items: rescored.items,
+          totalPrice: rescored.totalPrice,
+          overallScore: rescored.overallScore,
+          scoreBreakdown: rescored.scoreBreakdown,
+          palette: rescored.palette,
+          reasons: rescored.reasons,
+        },
+      }));
+      setSwapTarget(null);
+      setAnimatePulse(true);
+      setTimeout(() => setAnimatePulse(false), 600);
+    },
+  });
+
   if (isError) {
     return null;
   }
 
-  const looks = data?.looks ?? [];
-  const activeLook: GeneratedLookDto | undefined =
-    looks[activeTabIdx] ?? looks[0];
+  const handleSelectAlternative = (newProductId: number) => {
+    if (!activeLook || !swapTarget) return;
+    const nextIds = activeLook.items.map((item) =>
+      item.slot === swapTarget.slot && !item.pinned ? newProductId : item.productId
+    );
+    rescoreMut.mutate(nextIds);
+  };
+
+  const handleResetLook = () => {
+    if (!baseLook) return;
+    setCustomLooks((prev) => {
+      const next = { ...prev };
+      delete next[baseLook.templateName];
+      return next;
+    });
+    setAnimatePulse(true);
+    setTimeout(() => setAnimatePulse(false), 500);
+  };
 
   const pinnedItem = activeLook?.items.find((i) => i.pinned);
   const partnerItems = activeLook?.items.filter((i) => !i.pinned) ?? [];
@@ -217,34 +334,50 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
             One Product, Multiple Looks
           </h2>
           <p className="mt-1 text-xs text-[#757575]">
-            Rule-based outfit pairings scored on HSL colour harmony, style tags,
-            fit, and occasion.
+            Click any partner piece to swap it with ranked alternatives and see the
+            score update live.
           </p>
         </div>
 
-        {/* 4 Look Template Tabs */}
-        <div className="inline-flex rounded-[0.5rem] border border-[#e0e0e0] bg-[#fafafa] p-1">
-          {(looks.length > 0
-            ? looks.map((l) => l.templateName)
-            : ["Streetwear", "Casual", "Minimal", "Trendy"]
-          ).map((name, idx) => {
-            const active = idx === activeTabIdx;
-            return (
-              <button
-                key={name}
-                type="button"
-                onClick={() => setActiveTabIdx(idx)}
-                className={[
-                  "cursor-pointer rounded-[0.375rem] px-5 py-2 text-xs font-bold tracking-wide transition-all",
-                  active
-                    ? "bg-[#fdd835] text-black shadow-xs"
-                    : "text-[#616161] hover:text-[#212121]",
-                ].join(" ")}
-              >
-                {name}
-              </button>
-            );
-          })}
+        <div className="flex items-center gap-3">
+          {isCustomized && (
+            <button
+              type="button"
+              onClick={handleResetLook}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[0.5rem] border border-[#e0e0e0] bg-white px-3.5 py-2 text-xs font-bold text-[#212121] transition hover:border-[#212121]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset Look
+            </button>
+          )}
+
+          {/* 4 Look Template Tabs */}
+          <div className="inline-flex rounded-[0.5rem] border border-[#e0e0e0] bg-[#fafafa] p-1">
+            {(looks.length > 0
+              ? looks.map((l) => l.templateName)
+              : ["Streetwear", "Casual", "Minimal", "Trendy"]
+            ).map((name, idx) => {
+              const active = idx === activeTabIdx;
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => {
+                    setActiveTabIdx(idx);
+                    setSwapTarget(null);
+                  }}
+                  className={[
+                    "cursor-pointer rounded-[0.375rem] px-5 py-2 text-xs font-bold tracking-wide transition-all",
+                    active
+                      ? "bg-[#fdd835] text-black shadow-xs"
+                      : "text-[#616161] hover:text-[#212121]",
+                  ].join(" ")}
+                >
+                  {name}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -269,8 +402,7 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
               className="rounded-[1rem] border border-[#e0e0e0] p-6"
               style={{
                 backgroundColor: "#fafafa",
-                backgroundImage:
-                  "radial-gradient(#d4d4d4 1px, transparent 1px)",
+                backgroundImage: "radial-gradient(#d4d4d4 1px, transparent 1px)",
                 backgroundSize: "18px 18px",
               }}
             >
@@ -278,16 +410,26 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#212121] uppercase">
                   <Layers className="h-4 w-4 text-[#ff6f00]" />
                   {activeLook.templateName} Flat-Lay Board
+                  {isCustomized && (
+                    <span className="ml-1 rounded bg-[#e8f5e9] px-2 py-0.5 text-[10px] font-bold text-[#00a152]">
+                      CUSTOMIZED
+                    </span>
+                  )}
                 </span>
-                <span className="rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-[#757575] border border-[#e0e0e0]">
-                  {activeLook.items.length} Pieces Curated
+                <span className="rounded-full border border-[#e0e0e0] bg-white px-3 py-1 text-[11px] font-semibold text-[#757575]">
+                  Click partner items to swap
                 </span>
               </div>
 
               <div className="grid grid-cols-12 items-center gap-5">
                 {/* Left Partner Slot */}
                 <div className="col-span-3 space-y-4">
-                  {leftPartner && <FlatLayItemCard item={leftPartner} />}
+                  {leftPartner && (
+                    <FlatLayItemCard
+                      item={leftPartner}
+                      onSwapClick={setSwapTarget}
+                    />
+                  )}
                 </div>
 
                 {/* Centre Pinned Hero Product */}
@@ -298,14 +440,18 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
                 {/* Right Partner Slots */}
                 <div className="col-span-3 space-y-4">
                   {rightPartners.map((partner) => (
-                    <FlatLayItemCard key={partner.productId} item={partner} />
+                    <FlatLayItemCard
+                      key={partner.productId}
+                      item={partner}
+                      onSwapClick={setSwapTarget}
+                    />
                   ))}
                 </div>
               </div>
             </div>
 
             {/* Reason Chips & Palette Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-[0.75rem] border border-[#eeeeee] bg-white px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-[0.75rem] border border-[#eeeeee] bg-white px-5 py-4 transition-all duration-300">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="mr-1 text-[11px] font-bold tracking-wider text-[#757575] uppercase">
                   Why it works:
@@ -313,7 +459,7 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
                 {activeLook.reasons.map((reason) => (
                   <span
                     key={reason}
-                    className="rounded-full border border-[#e9d5ff] bg-[#faf5ff] px-3 py-1 text-xs font-semibold text-[#6b21a8]"
+                    className="rounded-full border border-[#e9d5ff] bg-[#faf5ff] px-3 py-1 text-xs font-semibold text-[#6b21a8] transition-all duration-300"
                   >
                     {reason}
                   </span>
@@ -329,10 +475,10 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
                     <span
                       key={hex}
                       title={hex}
-                      className="inline-flex items-center gap-1 rounded-full border border-[#e0e0e0] bg-[#fafafa] py-0.5 pr-2 pl-1 text-[10px] font-semibold text-[#424242]"
+                      className="inline-flex items-center gap-1 rounded-full border border-[#e0e0e0] bg-[#fafafa] py-0.5 pr-2 pl-1 text-[10px] font-semibold text-[#424242] transition-all duration-300"
                     >
                       <span
-                        className="h-3.5 w-3.5 rounded-full border border-black/10"
+                        className="h-3.5 w-3.5 rounded-full border border-black/10 transition-colors duration-300"
                         style={{ backgroundColor: hex }}
                       />
                       {hex}
@@ -363,40 +509,58 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
             {/* Itemized Breakdown */}
             <div className="mt-4 divide-y divide-[#f5f5f5]">
               {activeLook.items.map((item) => (
-                <Link
+                <div
                   key={item.productId}
-                  to={`/products/${item.productId}`}
-                  className="flex items-center justify-between gap-3 py-2.5 text-xs hover:bg-[#fafafa]"
+                  className="flex items-center justify-between gap-3 py-2.5 text-xs"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <span className="text-[10px] font-bold text-[#757575] uppercase">
                         {item.slot}
                       </span>
-                      {item.pinned && (
-                        <span className="rounded bg-[#fff9c4] px-1.5 py-0.5 text-[9px] font-bold text-[#212121]">
-                          PINNED
+                      {item.pinned ? (
+                        <span className="inline-flex items-center gap-0.5 rounded bg-[#fff9c4] px-1.5 py-0.5 text-[9px] font-bold text-[#212121]">
+                          <Lock className="h-2.5 w-2.5" />
+                          LOCKED
                         </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setSwapTarget(item)}
+                          className="cursor-pointer text-[10px] font-bold text-[#207bb4] hover:underline"
+                        >
+                          Swap
+                        </button>
                       )}
                     </div>
-                    <p className="truncate font-semibold text-[#212121]">
+                    <Link
+                      to={`/products/${item.productId}`}
+                      className="block truncate font-semibold text-[#212121] hover:underline"
+                    >
                       {item.title}
-                    </p>
+                    </Link>
                   </div>
                   <span className="shrink-0 font-bold text-[#212121]">
                     {fmt(item.sellingPrice)}
                   </span>
-                </Link>
+                </div>
               ))}
             </div>
 
             {/* Live Total */}
-            <div className="mt-4 rounded-[0.75rem] bg-[#fafafa] p-4 border border-[#eeeeee]">
+            <div
+              className={[
+                "mt-4 rounded-[0.75rem] border p-4 transition-all duration-300",
+                animatePulse
+                  ? "border-[#00c853] bg-[#e8f5e9]"
+                  : "border-[#eeeeee] bg-[#fafafa]",
+              ].join(" ")}
+            >
               <div className="flex items-baseline justify-between">
                 <span className="text-xs font-bold text-[#757575] uppercase">
                   Complete Look Total ({activeLook.items.length} items)
                 </span>
-                <span className="text-xl font-extrabold text-[#212121]">
+                <span className="text-xl font-extrabold text-[#212121] transition-transform duration-300">
                   {fmt(activeLook.totalPrice)}
                 </span>
               </div>
@@ -407,6 +571,114 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
               )}
             </div>
           </aside>
+        </div>
+      )}
+
+      {/* Side Panel Drawer for Slot Alternatives */}
+      {swapTarget && activeLook && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/50">
+          <div className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#eeeeee] px-6 py-4">
+              <div>
+                <span className="text-[10px] font-bold tracking-wider text-[#757575] uppercase">
+                  Swap {swapTarget.slot} • {activeLook.templateName}
+                </span>
+                <h3 className="text-base font-extrabold text-[#212121]">
+                  Choose an Alternative
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close swap panel"
+                onClick={() => setSwapTarget(null)}
+                className="cursor-pointer rounded-full p-1.5 text-[#757575] hover:bg-[#f5f5f5]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="border-b border-[#eeeeee] bg-[#fafafa] px-6 py-3 text-xs text-[#616161]">
+              Current:{" "}
+              <strong className="text-[#212121]">{swapTarget.title}</strong> (
+              {fmt(swapTarget.sellingPrice)})
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5 space-y-3">
+              {altLoading && (
+                <div className="space-y-3 animate-pulse">
+                  {Array.from({ length: 4 }).map((_, i) => (
+                    <div key={i} className="h-24 rounded-[0.75rem] bg-[#eeeeee]" />
+                  ))}
+                </div>
+              )}
+
+              {!altLoading && altData?.alternatives.length === 0 && (
+                <p className="py-10 text-center text-xs text-[#757575]">
+                  No other alternatives available for this slot.
+                </p>
+              )}
+
+              {!altLoading &&
+                altData?.alternatives.map((alt) => {
+                  const isBetter = alt.scoreDelta > 0;
+                  const deltaLabel = `${isBetter ? "+" : ""}${alt.scoreDelta.toFixed(1)}`;
+                  return (
+                    <button
+                      key={alt.item.productId}
+                      type="button"
+                      disabled={rescoreMut.isPending}
+                      onClick={() => handleSelectAlternative(alt.item.productId)}
+                      className="flex w-full cursor-pointer items-center gap-3.5 rounded-[0.75rem] border border-[#e0e0e0] bg-white p-3 text-left transition hover:border-[#212121] hover:shadow-sm disabled:opacity-60"
+                    >
+                      <div className="h-20 w-16 shrink-0 overflow-hidden rounded-[0.5rem] bg-[#f5f5f5]">
+                        {alt.item.imageUrl && (
+                          <img
+                            src={alt.item.imageUrl}
+                            alt={alt.item.title}
+                            className="h-full w-full object-cover"
+                          />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[10px] font-bold text-[#757575] uppercase">
+                          {alt.item.brand}
+                        </p>
+                        <p className="line-clamp-2 text-xs font-bold text-[#212121]">
+                          {alt.item.title}
+                        </p>
+                        <div className="mt-1 flex items-center gap-2">
+                          <span className="text-xs font-extrabold text-[#212121]">
+                            {fmt(alt.item.sellingPrice)}
+                          </span>
+                          <span
+                            className="h-3 w-3 rounded-full border border-black/15"
+                            style={{ backgroundColor: alt.item.colorHex }}
+                          />
+                          <span className="text-[10px] text-[#757575]">
+                            {alt.item.colorName}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <span
+                          className={[
+                            "inline-block rounded-full px-2.5 py-1 text-xs font-extrabold",
+                            isBetter
+                              ? "bg-[#e8f5e9] text-[#00a152]"
+                              : "bg-[#f5f5f5] text-[#757575]",
+                          ].join(" ")}
+                        >
+                          {deltaLabel}
+                        </span>
+                        <p className="mt-1 text-[10px] font-semibold text-[#757575]">
+                          Score: {alt.newOverallScore.toFixed(1)}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
         </div>
       )}
     </section>
