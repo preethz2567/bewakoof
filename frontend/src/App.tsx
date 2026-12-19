@@ -1,6 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, Route, Routes } from "react-router-dom";
+import { API_BASE_URL } from "./api/catalog";
 import { DevUiPage } from "./pages/DevUiPage";
+import { ProductDetailPage } from "./pages/ProductDetailPage";
+import { ProductListingPage } from "./pages/ProductListingPage";
 
 interface HealthResponse {
   status: string;
@@ -8,8 +11,6 @@ interface HealthResponse {
   database: string;
   env?: string;
 }
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
 
 function HelloPage() {
   const { data, isLoading, isError, error, refetch } = useQuery<HealthResponse>({
@@ -26,13 +27,13 @@ function HelloPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#fafafa] p-6">
-      <div className="w-full max-w-md rounded-xl border border-[#e0e0e0] bg-white p-8 shadow-sm">
+      <div className="w-full max-w-lg rounded-xl border border-[#e0e0e0] bg-white p-8 shadow-sm">
         <div className="mb-4 inline-block rounded-md bg-[#fdd835] px-3 py-1 text-xs font-bold tracking-wider text-black">
           REVERSE.REBUILT.101
         </div>
         <h1 className="text-2xl font-bold text-[#212121]">Bewakoof Rebuilt</h1>
         <p className="mt-2 text-sm text-[#757575]">
-          Scaffold check — frontend calling Spring Boot <code>/api/health</code>.
+          Connected to Spring Boot <code>/api/health</code> &amp; catalog endpoints.
         </p>
 
         <div className="mt-6 rounded-lg border border-[#eeeeee] bg-[#fafafa] p-4 text-sm">
@@ -66,21 +67,34 @@ function HelloPage() {
           )}
         </div>
 
-        <div className="mt-6 flex gap-3">
-          <button
-            type="button"
-            onClick={() => refetch()}
-            className="flex-1 cursor-pointer rounded-lg bg-[#fdd835] px-4 py-2.5 text-sm font-bold text-black transition-colors hover:bg-[#fbc02d]"
-          >
-            Recheck /api/health
-          </button>
-          <Link
-            to="/dev/ui"
-            className="inline-flex items-center justify-center rounded-lg border border-[#e0e0e0] px-4 py-2.5 text-sm font-bold text-[#212121] transition-colors hover:border-black"
-          >
-            Open /dev/ui
+        <div className="mt-6 grid grid-cols-3 gap-2.5 text-center text-xs font-bold">
+          <Link to="/men-clothing" className="rounded-lg bg-[#fdd835] py-2.5 text-black hover:bg-[#fbc02d]">
+            Men Clothing
+          </Link>
+          <Link to="/women-clothing" className="rounded-lg bg-[#fdd835] py-2.5 text-black hover:bg-[#fbc02d]">
+            Women Clothing
+          </Link>
+          <Link to="/accessories" className="rounded-lg bg-[#fdd835] py-2.5 text-black hover:bg-[#fbc02d]">
+            Accessories
+          </Link>
+          <Link to="/products" className="rounded-lg border border-[#e0e0e0] py-2.5 text-[#212121] hover:border-black">
+            All Products
+          </Link>
+          <Link to="/products/1" className="rounded-lg border border-[#e0e0e0] py-2.5 text-[#212121] hover:border-black">
+            Sample PDP #1
+          </Link>
+          <Link to="/dev/ui" className="rounded-lg border border-[#e0e0e0] py-2.5 text-[#212121] hover:border-black">
+            /dev/ui
           </Link>
         </div>
+
+        <button
+          type="button"
+          onClick={() => refetch()}
+          className="mt-4 w-full cursor-pointer rounded-lg border border-[#e0e0e0] px-4 py-2 text-xs font-semibold text-[#757575] hover:border-[#212121] hover:text-[#212121]"
+        >
+          Recheck /api/health
+        </button>
       </div>
     </main>
   );
@@ -89,6 +103,68 @@ function HelloPage() {
 export default function App() {
   return (
     <Routes>
+      <Route path="/" element={<HelloPage />} />
+      <Route path="/products" element={<ProductListingPage pageTitle="All Products" />} />
+      <Route
+        path="/men-clothing"
+        element={<ProductListingPage presetGender="men" pageTitle="Clothes for Men" />}
+      />
+      <Route
+        path="/women-clothing"
+        element={<ProductListingPage presetGender="women" pageTitle="Women's Clothing" />}
+      />
+      <Route
+        path="/accessories"
+        element={
+          <ProductListingPage
+            presetCategory="accessories"
+            pageTitle="Accessories & Footwear"
+          />
+        }
+      />
+      <Route
+        path="/men-t-shirts"
+        element={<ProductListingPage presetCategory="men-t-shirts" pageTitle="Men's T-Shirts" />}
+      />
+      <Route
+        path="/men-hoodies-sweatshirts"
+        element={
+          <ProductListingPage
+            presetCategory="men-hoodies-sweatshirts"
+            pageTitle="Men's Hoodies & Sweatshirts"
+          />
+        }
+      />
+      <Route
+        path="/men-joggers"
+        element={
+          <ProductListingPage
+            presetCategory="men-joggers"
+            pageTitle="Men's Joggers & Bottoms"
+          />
+        }
+      />
+      <Route
+        path="/women-t-shirts"
+        element={
+          <ProductListingPage
+            presetCategory="women-t-shirts"
+            pageTitle="Women's T-Shirts & Tops"
+          />
+        }
+      />
+      <Route
+        path="/women-hoodies-dresses"
+        element={
+          <ProductListingPage
+            presetCategory="women-hoodies-dresses"
+            pageTitle="Women's Hoodies & Dresses"
+          />
+        }
+      />
+      <Route path="/search" element={<ProductListingPage isSearchPage />} />
+      <Route path="/products/:id" element={<ProductDetailPage />} />
+      <Route path="/p/:id" element={<ProductDetailPage />} />
       <Route path="/dev/ui" element={<DevUiPage />} />
       <Route path="*" element={<HelloPage />} />
     </Routes>
