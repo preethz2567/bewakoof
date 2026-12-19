@@ -20,8 +20,11 @@ public class Cart {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "session_id", nullable = false, unique = true, length = 128)
+    @Column(name = "session_id", unique = true, length = 128)
     private String sessionId;
+
+    @Column(name = "user_id", unique = true)
+    private Long userId;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

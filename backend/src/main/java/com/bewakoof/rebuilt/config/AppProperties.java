@@ -14,6 +14,8 @@ public class AppProperties {
 
     private String env = "development";
     private String corsOrigins = "http://localhost:5173,http://127.0.0.1:5173";
+    private String jwtSecret = "bewakoof-rebuilt-dev-secret-key-please-override-in-prod-256bits";
+    private long jwtExpirationMs = 86400000L;
 
     public List<String> getCorsOriginList() {
         return Arrays.stream(corsOrigins.split(","))

@@ -4,6 +4,7 @@ import com.bewakoof.rebuilt.dto.AddCartItemRequest;
 import com.bewakoof.rebuilt.dto.ApiErrorResponse;
 import com.bewakoof.rebuilt.dto.CartResponse;
 import com.bewakoof.rebuilt.dto.UpdateCartItemRequest;
+import com.bewakoof.rebuilt.security.UserPrincipal;
 import com.bewakoof.rebuilt.service.CartService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -13,11 +14,10 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,18 +25,28 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/cart")
 @RequiredArgsConstructor
-@Tag(name = "Cart", description = "Session-scoped shopping bag endpoints")
+@Tag(name = "Cart", description = "Guest (X-Session-Id) and authenticated user shopping bag endpoints")
 public class CartController {
 
     private final CartService cartService;
 
+    private String resolveSession(String sessionId, UserPrincipal principal) {
+        if (principal != null) return sessionId != null ? sessionId.trim() : null;
+        if (sessionId == null || sessionId.isBlank()) {
+            throw new IllegalArgumentException("X-Session-Id header is required for guest cart");
+        }
+        return sessionId.trim();
+    }
+
     @GetMapping
-    @Operation(summary = "Get cart for session")
+    @Operation(summary = "Get cart for authenticated user or guest session")
     public CartResponse getCart(
-            @Parameter(description = "Client session identifier", required = true)
-            @RequestHeader("X-Session-Id") @NotBlank @Size(max = 128) String sessionId
+            @Parameter(description = "Guest session ID (required when unauthenticated)")
+            @RequestHeader(value = "X-Session-Id", required = false) String sessionId,
+            @AuthenticationPrincipal UserPrincipal principal
     ) {
-        return cartService.getCart(sessionId.trim());
+        Long userId = principal != null ? principal.getUserId() : null;
+        return cartService.getCart(resolveSession(sessionId, principal), userId);
     }
 
     @PostMapping("/items")
@@ -50,35 +60,34 @@ public class CartController {
                     content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
     })
     public CartResponse addItem(
-            @RequestHeader("X-Session-Id") @NotBlank @Size(max = 128) String sessionId,
+            @RequestHeader(value = "X-Session-Id", required = false) String sessionId,
+            @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody AddCartItemRequest request
     ) {
-        return cartService.addItem(sessionId.trim(), request);
+        Long userId = principal != null ? principal.getUserId() : null;
+        return cartService.addItem(resolveSession(sessionId, principal), userId, request);
     }
 
     @PatchMapping("/items/{id}")
     @Operation(summary = "Update cart item quantity with transactional stock lock")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Item updated"),
-            @ApiResponse(responseCode = "404", description = "Cart item not found",
-                    content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "Insufficient stock",
-                    content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
-    })
     public CartResponse updateItem(
-            @RequestHeader("X-Session-Id") @NotBlank @Size(max = 128) String sessionId,
+            @RequestHeader(value = "X-Session-Id", required = false) String sessionId,
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long id,
             @Valid @RequestBody UpdateCartItemRequest request
     ) {
-        return cartService.updateItemQuantity(sessionId.trim(), id, request);
+        Long userId = principal != null ? principal.getUserId() : null;
+        return cartService.updateItemQuantity(resolveSession(sessionId, principal), userId, id, request);
     }
 
     @DeleteMapping("/items/{id}")
     @Operation(summary = "Remove item from cart")
     public CartResponse removeItem(
-            @RequestHeader("X-Session-Id") @NotBlank @Size(max = 128) String sessionId,
+            @RequestHeader(value = "X-Session-Id", required = false) String sessionId,
+            @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long id
     ) {
-        return cartService.removeItem(sessionId.trim(), id);
+        Long userId = principal != null ? principal.getUserId() : null;
+        return cartService.removeItem(resolveSession(sessionId, principal), userId, id);
     }
 }

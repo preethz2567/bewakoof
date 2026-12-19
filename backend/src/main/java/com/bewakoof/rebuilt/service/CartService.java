@@ -32,25 +32,21 @@ public class CartService {
     private final ProductVariantRepository variantRepository;
 
     @Transactional(readOnly = true)
-    public CartResponse getCart(String sessionId) {
-        return cartRepository.findBySessionId(sessionId)
-                .map(cart -> buildCartResponse(sessionId, cartItemRepository.findByCartId(cart.getId())))
-                .orElseGet(() -> buildCartResponse(sessionId, List.of()));
+    public CartResponse getCart(String sessionId, Long userId) {
+        Cart cart = findCart(sessionId, userId);
+        if (cart == null) {
+            return buildCartResponse(sessionId, List.of());
+        }
+        return buildCartResponse(sessionId, cartItemRepository.findByCartId(cart.getId()));
     }
 
     @Transactional
-    public CartResponse addItem(String sessionId, AddCartItemRequest request) {
-        // Acquire pessimistic write lock on the variant row while validating stock
+    public CartResponse addItem(String sessionId, Long userId, AddCartItemRequest request) {
         ProductVariant variant = variantRepository.findByIdForUpdate(request.getVariantId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Variant with id " + request.getVariantId() + " not found"));
 
-        Cart cart = cartRepository.findBySessionId(sessionId)
-                .orElseGet(() -> cartRepository.save(Cart.builder()
-                        .sessionId(sessionId)
-                        .createdAt(Instant.now())
-                        .updatedAt(Instant.now())
-                        .build()));
+        Cart cart = findOrCreateCart(sessionId, userId);
 
         CartItem existing = cartItemRepository.findByCartIdAndVariantId(cart.getId(), variant.getId())
                 .orElse(null);
@@ -77,12 +73,13 @@ public class CartService {
     }
 
     @Transactional
-    public CartResponse updateItemQuantity(String sessionId, Long cartItemId, UpdateCartItemRequest request) {
-        CartItem item = cartItemRepository.findByIdAndCartSessionId(cartItemId, sessionId)
+    public CartResponse updateItemQuantity(String sessionId, Long userId, Long cartItemId, UpdateCartItemRequest request) {
+        CartItem item = (userId != null
+                ? cartItemRepository.findByIdAndCartUserId(cartItemId, userId)
+                : cartItemRepository.findByIdAndCartSessionId(cartItemId, sessionId))
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Cart item with id " + cartItemId + " not found for session"));
+                        "Cart item with id " + cartItemId + " not found"));
 
-        // Lock the variant row before verifying requested stock
         ProductVariant variant = variantRepository.findByIdForUpdate(item.getVariant().getId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Variant with id " + item.getVariant().getId() + " not found"));
@@ -100,10 +97,12 @@ public class CartService {
     }
 
     @Transactional
-    public CartResponse removeItem(String sessionId, Long cartItemId) {
-        CartItem item = cartItemRepository.findByIdAndCartSessionId(cartItemId, sessionId)
+    public CartResponse removeItem(String sessionId, Long userId, Long cartItemId) {
+        CartItem item = (userId != null
+                ? cartItemRepository.findByIdAndCartUserId(cartItemId, userId)
+                : cartItemRepository.findByIdAndCartSessionId(cartItemId, sessionId))
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Cart item with id " + cartItemId + " not found for session"));
+                        "Cart item with id " + cartItemId + " not found"));
 
         Cart cart = item.getCart();
         cartItemRepository.delete(item);
@@ -113,6 +112,78 @@ public class CartService {
         cartRepository.save(cart);
 
         return buildCartResponse(sessionId, cartItemRepository.findByCartId(cart.getId()));
+    }
+
+    @Transactional
+    public void mergeGuestCart(String sessionId, Long userId) {
+        if (sessionId == null || sessionId.isBlank()) return;
+        Cart guestCart = cartRepository.findBySessionId(sessionId.trim()).orElse(null);
+        if (guestCart == null) return;
+
+        List<CartItem> guestItems = cartItemRepository.findByCartId(guestCart.getId());
+        if (guestItems.isEmpty()) {
+            cartRepository.delete(guestCart);
+            return;
+        }
+
+        Cart userCart = cartRepository.findByUserId(userId).orElse(null);
+        if (userCart == null) {
+            guestCart.setUserId(userId);
+            guestCart.setSessionId(null);
+            guestCart.setUpdatedAt(Instant.now());
+            cartRepository.save(guestCart);
+            return;
+        }
+
+        for (CartItem gi : guestItems) {
+            ProductVariant variant = variantRepository.findByIdForUpdate(gi.getVariant().getId()).orElse(null);
+            if (variant == null || variant.getStockQty() <= 0) continue;
+
+            CartItem existing = cartItemRepository.findByCartIdAndVariantId(userCart.getId(), variant.getId())
+                    .orElse(null);
+            int combined = (existing != null ? existing.getQuantity() : 0) + gi.getQuantity();
+            int clamped = Math.min(combined, Math.min(10, variant.getStockQty()));
+            if (clamped <= 0) continue;
+
+            if (existing != null) {
+                existing.setQuantity(clamped);
+                cartItemRepository.save(existing);
+            } else {
+                cartItemRepository.save(CartItem.builder()
+                        .cart(userCart)
+                        .variant(variant)
+                        .quantity(clamped)
+                        .createdAt(Instant.now())
+                        .build());
+            }
+        }
+
+        cartRepository.delete(guestCart);
+        cartRepository.flush();
+    }
+
+    private Cart findCart(String sessionId, Long userId) {
+        if (userId != null) {
+            return cartRepository.findByUserId(userId).orElse(null);
+        }
+        return sessionId != null ? cartRepository.findBySessionId(sessionId).orElse(null) : null;
+    }
+
+    private Cart findOrCreateCart(String sessionId, Long userId) {
+        if (userId != null) {
+            return cartRepository.findByUserId(userId)
+                    .orElseGet(() -> cartRepository.save(Cart.builder()
+                            .userId(userId)
+                            .createdAt(Instant.now())
+                            .updatedAt(Instant.now())
+                            .build()));
+        }
+        return cartRepository.findBySessionId(sessionId)
+                .orElseGet(() -> cartRepository.save(Cart.builder()
+                        .sessionId(sessionId)
+                        .createdAt(Instant.now())
+                        .updatedAt(Instant.now())
+                        .build()));
     }
 
     private void validateStock(ProductVariant variant, int requestedQty) {

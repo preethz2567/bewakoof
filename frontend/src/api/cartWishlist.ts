@@ -1,4 +1,5 @@
 import type { ProductCardData } from "../types/catalog";
+import { getAuthToken } from "./auth";
 import { API_BASE_URL } from "./catalog";
 import { getSessionId } from "./session";
 
@@ -45,6 +46,8 @@ function sessionHeaders(includeJson = false): HeadersInit {
   const headers: Record<string, string> = {
     "X-Session-Id": getSessionId(),
   };
+  const token = getAuthToken();
+  if (token) headers["Authorization"] = `Bearer ${token}`;
   if (includeJson) headers["Content-Type"] = "application/json";
   return headers;
 }

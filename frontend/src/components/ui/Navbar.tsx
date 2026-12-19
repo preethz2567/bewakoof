@@ -1,6 +1,7 @@
-import { Heart, Search, ShoppingBag, Smartphone } from "lucide-react";
+import { ChevronDown, Heart, LogOut, Package, Search, ShoppingBag, Smartphone, User } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
 import { useCartDrawer } from "../../context/CartDrawerContext";
 import { useCartQuery, useWishlistQuery } from "../../hooks/useCartWishlist";
 
@@ -135,11 +136,16 @@ export function Navbar({
   onSearchSubmit,
 }: NavbarProps) {
   const [activeMenu, setActiveMenu] = useState<"MEN" | "WOMEN" | "ACCESSORIES" | null>(null);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [query, setQuery] = useState(searchQuery);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { user, isAuthenticated, logout } = useAuth();
   const { openDrawer } = useCartDrawer();
   const { data: cartData } = useCartQuery();
   const { data: wishlistData } = useWishlistQuery();
 
+  const resolvedUserName = userName ?? user?.fullName ?? null;
   const resolvedCartCount = cartCount ?? cartData?.totalQuantity ?? 0;
   const resolvedWishlistCount = wishlistCount ?? wishlistData?.totalItems ?? 0;
 
@@ -242,12 +248,71 @@ export function Navbar({
 
               <span className="h-5 w-px bg-[#e0e0e0]" />
 
-              <Link
-                to="/login"
-                className="text-xs font-semibold tracking-wide text-[#212121] uppercase hover:text-black"
-              >
-                {userName ? userName : "LOGIN"}
-              </Link>
+              {isAuthenticated && resolvedUserName ? (
+                <div
+                  className="relative"
+                  onMouseLeave={() => setUserMenuOpen(false)}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setUserMenuOpen((o) => !o)}
+                    className="inline-flex cursor-pointer items-center gap-1 text-xs font-bold text-[#212121] hover:text-black"
+                  >
+                    <User className="h-4 w-4" />
+                    <span className="max-w-[110px] truncate">{resolvedUserName}</span>
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  </button>
+
+                  {userMenuOpen && (
+                    <div className="absolute right-0 z-50 mt-2 w-44 rounded-[0.5rem] border border-[#e0e0e0] bg-white py-1.5 shadow-[0_12px_24px_rgba(0,0,0,0.12)]">
+                      <Link
+                        to="/profile"
+                        onClick={() => setUserMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#212121] hover:bg-[#fafafa]"
+                      >
+                        <User className="h-3.5 w-3.5 text-[#757575]" />
+                        Profile
+                      </Link>
+                      <Link
+                        to="/orders"
+                        onClick={() => setUserMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#212121] hover:bg-[#fafafa]"
+                      >
+                        <Package className="h-3.5 w-3.5 text-[#757575]" />
+                        Orders
+                      </Link>
+                      <Link
+                        to="/wishlist"
+                        onClick={() => setUserMenuOpen(false)}
+                        className="flex items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#212121] hover:bg-[#fafafa]"
+                      >
+                        <Heart className="h-3.5 w-3.5 text-[#757575]" />
+                        Wishlist
+                      </Link>
+                      <div className="my-1 border-t border-[#eeeeee]" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          logout();
+                          navigate("/");
+                        }}
+                        className="flex w-full cursor-pointer items-center gap-2.5 px-4 py-2 text-left text-xs font-semibold text-[#ff1744] hover:bg-[#ffebee]"
+                      >
+                        <LogOut className="h-3.5 w-3.5" />
+                        Logout
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <Link
+                  to={`/login?src=${encodeURIComponent(location.pathname + location.search)}`}
+                  className="text-xs font-semibold tracking-wide text-[#212121] uppercase hover:text-black"
+                >
+                  LOGIN
+                </Link>
+              )}
 
               <Link
                 to="/wishlist"

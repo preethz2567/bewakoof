@@ -23,9 +23,12 @@ public class WishlistService {
     private final ProductService productService;
 
     @Transactional(readOnly = true)
-    public WishlistResponse getWishlist(String sessionId) {
-        List<ProductSummaryDto> items = wishlistRepository.findBySessionIdOrderByCreatedAtDesc(sessionId)
-                .stream()
+    public WishlistResponse getWishlist(String sessionId, Long userId) {
+        List<WishlistItem> rows = userId != null
+                ? wishlistRepository.findByUserIdOrderByCreatedAtDesc(userId)
+                : wishlistRepository.findBySessionIdOrderByCreatedAtDesc(sessionId);
+
+        List<ProductSummaryDto> items = rows.stream()
                 .map(wi -> productService.toSummaryDto(wi.getProduct()))
                 .toList();
 
@@ -37,25 +40,53 @@ public class WishlistService {
     }
 
     @Transactional
-    public WishlistResponse addWishlistItem(String sessionId, Long productId) {
+    public WishlistResponse addWishlistItem(String sessionId, Long userId, Long productId) {
         Product product = productRepository.findByIdWithCategory(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product with id " + productId + " not found"));
 
-        if (wishlistRepository.findBySessionIdAndProductId(sessionId, productId).isEmpty()) {
+        boolean exists = userId != null
+                ? wishlistRepository.findByUserIdAndProductId(userId, productId).isPresent()
+                : wishlistRepository.findBySessionIdAndProductId(sessionId, productId).isPresent();
+
+        if (!exists) {
             wishlistRepository.save(WishlistItem.builder()
-                    .sessionId(sessionId)
+                    .sessionId(userId != null ? null : sessionId)
+                    .userId(userId)
                     .product(product)
                     .createdAt(Instant.now())
                     .build());
         }
 
-        return getWishlist(sessionId);
+        return getWishlist(sessionId, userId);
     }
 
     @Transactional
-    public WishlistResponse removeWishlistItem(String sessionId, Long productId) {
-        wishlistRepository.deleteBySessionIdAndProductId(sessionId, productId);
+    public WishlistResponse removeWishlistItem(String sessionId, Long userId, Long productId) {
+        if (userId != null) {
+            wishlistRepository.deleteByUserIdAndProductId(userId, productId);
+        } else {
+            wishlistRepository.deleteBySessionIdAndProductId(sessionId, productId);
+        }
         wishlistRepository.flush();
-        return getWishlist(sessionId);
+        return getWishlist(sessionId, userId);
+    }
+
+    @Transactional
+    public void mergeGuestWishlist(String sessionId, Long userId) {
+        if (sessionId == null || sessionId.isBlank()) return;
+        List<WishlistItem> guestItems = wishlistRepository.findBySessionIdOrderByCreatedAtDesc(sessionId.trim());
+        for (WishlistItem gi : guestItems) {
+            boolean existsForUser = wishlistRepository
+                    .findByUserIdAndProductId(userId, gi.getProduct().getId())
+                    .isPresent();
+            if (existsForUser) {
+                wishlistRepository.delete(gi);
+            } else {
+                gi.setUserId(userId);
+                gi.setSessionId(null);
+                wishlistRepository.save(gi);
+            }
+        }
+        wishlistRepository.flush();
     }
 }
