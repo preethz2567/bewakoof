@@ -15,6 +15,7 @@ import {
 } from "../hooks/useCartWishlist";
 import {
   Button,
+  CouponBanner,
   Footer,
   Navbar,
   ProductCard,
@@ -172,6 +173,8 @@ export function ProductListingPage({
           </span>
         </div>
       )}
+
+      <CouponBanner />
 
       <main className="container-bwk py-6">
         {/* Breadcrumb */}

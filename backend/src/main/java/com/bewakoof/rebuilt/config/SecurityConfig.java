@@ -51,6 +51,7 @@ public class SecurityConfig {
                                 "/api/health",
                                 "/api/categories/**",
                                 "/api/products/**",
+                                "/api/search/**",
                                 "/api/auth/signup",
                                 "/api/auth/login",
                                 "/api/cart/**",

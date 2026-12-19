@@ -2,6 +2,7 @@ import type {
   CategoryDto,
   PagedProductsResponse,
   ProductDetailDto,
+  SearchSuggestResponse,
 } from "../types/catalog";
 
 export const API_BASE_URL =
@@ -56,4 +57,16 @@ export async function fetchProductById(id: string | number): Promise<ProductDeta
     throw new Error(errBody?.message ?? `Product not found (${res.status})`);
   }
   return res.json() as Promise<ProductDetailDto>;
+}
+
+export async function fetchSearchSuggestions(
+  q: string
+): Promise<SearchSuggestResponse> {
+  const sp = new URLSearchParams();
+  sp.set("q", q);
+  const res = await fetch(`${API_BASE_URL}/api/search/suggest?${sp.toString()}`);
+  if (!res.ok) {
+    throw new Error(`Search suggest failed (${res.status})`);
+  }
+  return res.json() as Promise<SearchSuggestResponse>;
 }

@@ -3,6 +3,7 @@ export * from "./Button";
 export * from "./ColorSwatches";
 export * from "./Footer";
 export * from "./Navbar";
+export * from "./OffersBanner";
 export * from "./PriceTag";
 export * from "./ProductCard";
 export * from "./RatingStars";

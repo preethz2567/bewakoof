@@ -3,6 +3,7 @@ import { Link, Route, Routes } from "react-router-dom";
 import { API_BASE_URL } from "./api/catalog";
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
 import { CartDrawer } from "./components/cart/CartDrawer";
+import { CouponBanner, Navbar } from "./components/ui";
 import { AuthProvider } from "./context/AuthContext";
 import { CartDrawerProvider } from "./context/CartDrawerContext";
 import { CartPage } from "./pages/CartPage";
@@ -36,8 +37,11 @@ function HelloPage() {
   });
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#fafafa] p-6">
-      <div className="w-full max-w-lg rounded-xl border border-[#e0e0e0] bg-white p-8 shadow-sm">
+    <div className="min-h-screen bg-[#fafafa]">
+      <Navbar variant="storefront" />
+      <CouponBanner />
+      <main className="flex items-center justify-center p-6 py-10">
+        <div className="w-full max-w-lg rounded-xl border border-[#e0e0e0] bg-white p-8 shadow-sm">
         <div className="mb-4 inline-block rounded-md bg-[#fdd835] px-3 py-1 text-xs font-bold tracking-wider text-black">
           REVERSE.REBUILT.101
         </div>
@@ -98,15 +102,16 @@ function HelloPage() {
           </Link>
         </div>
 
-        <button
-          type="button"
-          onClick={() => refetch()}
-          className="mt-4 w-full cursor-pointer rounded-lg border border-[#e0e0e0] px-4 py-2 text-xs font-semibold text-[#757575] hover:border-[#212121] hover:text-[#212121]"
-        >
-          Recheck /api/health
-        </button>
-      </div>
-    </main>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="mt-4 w-full cursor-pointer rounded-lg border border-[#e0e0e0] px-4 py-2 text-xs font-semibold text-[#757575] hover:border-[#212121] hover:text-[#212121]"
+          >
+            Recheck /api/health
+          </button>
+        </div>
+      </main>
+    </div>
   );
 }
 

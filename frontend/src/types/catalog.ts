@@ -14,6 +14,29 @@ export interface CategoryDto {
   productCount: number;
 }
 
+export interface SearchSuggestResponse {
+  query: string;
+  categories: {
+    id: number;
+    name: string;
+    slug: string;
+    genderScope: string;
+  }[];
+  products: {
+    id: number;
+    title: string;
+    brand: string;
+    slug: string;
+    price: number;
+    mrp: number;
+    discountPercent: number;
+    imageUrl?: string | null;
+    categoryName?: string | null;
+    categorySlug?: string | null;
+  }[];
+  totalCount: number;
+}
+
 export interface ProductCardData {
   id: number;
   slug: string;
