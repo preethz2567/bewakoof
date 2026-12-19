@@ -1,0 +1,1 @@
+-- V1__init.sql: Placeholder migration. Feature tables will be added in Step 2.
