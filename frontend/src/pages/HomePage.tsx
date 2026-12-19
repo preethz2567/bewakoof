@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { fetchCategories, fetchProducts } from "../api/catalog";
 import {
-  BewakoofWordmark,
   CouponBanner,
   Footer,
   Navbar,
@@ -121,7 +120,7 @@ const HERO_SLIDES: Record<
 };
 
 export function HomePage() {
-  const [selectedGender, setSelectedGender] = useState<GenderTab | null>(null);
+  const [selectedGender, setSelectedGender] = useState<GenderTab>("men");
   const [heroOffset, setHeroOffset] = useState(0);
   const navigate = useNavigate();
 
@@ -129,7 +128,7 @@ export function HomePage() {
   const toggleWishlistMut = useToggleWishlistMutation();
   const wishlistedIds = (wishlistData?.items ?? []).map((p) => p.id);
 
-  const activeGender: GenderTab = selectedGender ?? "men";
+  const activeGender: GenderTab = selectedGender;
 
   const { data: bestsellersData, isLoading: bestsellersLoading } = useQuery({
     queryKey: ["home-bestsellers", activeGender],
@@ -140,7 +139,6 @@ export function HomePage() {
         page: 0,
         pageSize: 8,
       }),
-    enabled: selectedGender !== null,
   });
 
   const { data: newArrivalsData, isLoading: newArrivalsLoading } = useQuery({
@@ -152,13 +150,11 @@ export function HomePage() {
         page: 0,
         pageSize: 4,
       }),
-    enabled: selectedGender !== null,
   });
 
   const { data: categories = [] } = useQuery({
     queryKey: ["categories"],
     queryFn: fetchCategories,
-    enabled: selectedGender !== null,
   });
 
   const slides = HERO_SLIDES[activeGender];
@@ -167,110 +163,6 @@ export function HomePage() {
     slides[(heroOffset + 1) % slides.length],
     slides[(heroOffset + 2) % slides.length],
   ];
-
-  // State 1: Root Yellow Diagonal-Grid Gender Gate
-  if (selectedGender === null) {
-    return (
-      <div className="min-h-screen bg-[#fdd835]">
-        <Navbar variant="storefront" />
-
-        <main
-          className="relative flex min-h-[calc(100vh-120px)] flex-col items-center justify-between overflow-hidden px-6 pt-10 pb-8"
-          style={{
-            backgroundColor: "#fdd835",
-            backgroundImage:
-              "repeating-linear-gradient(45deg, rgba(255,255,255,0.18) 0, rgba(255,255,255,0.18) 1px, transparent 1px, transparent 48px), repeating-linear-gradient(-45deg, rgba(255,255,255,0.18) 0, rgba(255,255,255,0.18) 1px, transparent 1px, transparent 48px)",
-          }}
-        >
-          {/* Center Hero */}
-          <div className="z-10 flex flex-col items-center text-center">
-            <BewakoofWordmark />
-            <h1 className="mt-2 font-[var(--font-display)] text-[44px] font-black tracking-tight text-[#212121] uppercase leading-none">
-              SHOP FOR
-            </h1>
-
-            {/* MEN & WOMEN Portrait Gate Cards */}
-            <div className="mt-7 grid grid-cols-2 gap-8">
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedGender("men");
-                  setHeroOffset(0);
-                }}
-                className="group relative flex w-[270px] cursor-pointer flex-col overflow-hidden rounded-[1rem] border-2 border-white/80 bg-[#fff9c4] shadow-[0_14px_30px_rgba(0,0,0,0.16)] transition-transform duration-200 hover:-translate-y-1.5"
-              >
-                <div className="aspect-[3/4] w-full overflow-hidden bg-[#f5f5f5]">
-                  <img
-                    src="https://images.bewakoof.com/t1080/1007346_2026-10-29t08-40-06_1.jpg"
-                    alt="Shop Men"
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-                </div>
-                <div className="w-full bg-gradient-to-b from-[#fff59d] to-[#fdd835] py-3.5 text-center text-lg font-extrabold tracking-widest text-[#212121] uppercase">
-                  MEN
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedGender("women");
-                  setHeroOffset(0);
-                }}
-                className="group relative flex w-[270px] cursor-pointer flex-col overflow-hidden rounded-[1rem] border-2 border-white/80 bg-[#fff9c4] shadow-[0_14px_30px_rgba(0,0,0,0.16)] transition-transform duration-200 hover:-translate-y-1.5"
-              >
-                <div className="aspect-[3/4] w-full overflow-hidden bg-[#f5f5f5]">
-                  <img
-                    src="https://images.bewakoof.com/t320/women-s-mellow-rose-pink-awesome-graphic-printed-boyfriend-t-shirt-687587-1758525046-1.jpg"
-                    alt="Shop Women"
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-                </div>
-                <div className="w-full bg-gradient-to-b from-[#fff59d] to-[#fdd835] py-3.5 text-center text-lg font-extrabold tracking-widest text-[#212121] uppercase">
-                  WOMEN
-                </div>
-              </button>
-            </div>
-
-            <div className="mt-6 flex items-center gap-4 text-xs font-bold text-[#212121]">
-              <Link
-                to="/accessories"
-                className="rounded-full bg-white/85 px-4 py-1.5 shadow-xs transition hover:bg-white"
-              >
-                Explore Accessories &amp; Sneakers →
-              </Link>
-              <Link
-                to="/products"
-                className="rounded-full bg-[#212121] px-4 py-1.5 text-white shadow-xs transition hover:bg-black"
-              >
-                Browse All 40 Products
-              </Link>
-            </div>
-          </div>
-
-          {/* Bottom Collab Strip */}
-          <div className="z-10 mt-8 flex flex-wrap items-center justify-center gap-3">
-            {[
-              "OFFICIAL MARVEL",
-              "DC COMICS",
-              "HARRY POTTER",
-              "LOONEY TUNES",
-              "PEANUTS",
-              "BEWAKOOF HEAVY DUTY®",
-            ].map((tag) => (
-              <Link
-                key={tag}
-                to="/products"
-                className="rounded-full border border-[#212121]/20 bg-white/85 px-3.5 py-1 text-[11px] font-extrabold tracking-wider text-[#212121] shadow-xs transition hover:bg-white"
-              >
-                {tag}
-              </Link>
-            ))}
-          </div>
-        </main>
-      </div>
-    );
-  }
 
   // State 2: Dynamic Men / Women Storefront
   const filteredCategories = categories.filter(
@@ -315,14 +207,6 @@ export function HomePage() {
               </Link>
             ))}
           </div>
-
-          <button
-            type="button"
-            onClick={() => setSelectedGender(null)}
-            className="shrink-0 cursor-pointer text-[11px] font-semibold text-[#757575] hover:text-[#212121] hover:underline"
-          >
-            Shop For Gate
-          </button>
         </div>
       </div>
 
