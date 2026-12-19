@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { Route, Routes } from "react-router-dom";
+import { Link, Route, Routes } from "react-router-dom";
+import { DevUiPage } from "./pages/DevUiPage";
 
 interface HealthResponse {
   status: string;
@@ -24,14 +25,14 @@ function HelloPage() {
   });
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-6">
+    <main className="flex min-h-screen items-center justify-center bg-[#fafafa] p-6">
       <div className="w-full max-w-md rounded-xl border border-[#e0e0e0] bg-white p-8 shadow-sm">
         <div className="mb-4 inline-block rounded-md bg-[#fdd835] px-3 py-1 text-xs font-bold tracking-wider text-black">
           REVERSE.REBUILT.101
         </div>
         <h1 className="text-2xl font-bold text-[#212121]">Bewakoof Rebuilt</h1>
         <p className="mt-2 text-sm text-[#757575]">
-          Step 1 scaffold check — frontend calling Spring Boot <code>/api/health</code>.
+          Scaffold check — frontend calling Spring Boot <code>/api/health</code>.
         </p>
 
         <div className="mt-6 rounded-lg border border-[#eeeeee] bg-[#fafafa] p-4 text-sm">
@@ -65,13 +66,21 @@ function HelloPage() {
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => refetch()}
-          className="mt-6 w-full cursor-pointer rounded-lg bg-[#fdd835] px-4 py-2.5 text-sm font-bold text-black transition-colors hover:bg-[#fbc02d]"
-        >
-          Recheck /api/health
-        </button>
+        <div className="mt-6 flex gap-3">
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="flex-1 cursor-pointer rounded-lg bg-[#fdd835] px-4 py-2.5 text-sm font-bold text-black transition-colors hover:bg-[#fbc02d]"
+          >
+            Recheck /api/health
+          </button>
+          <Link
+            to="/dev/ui"
+            className="inline-flex items-center justify-center rounded-lg border border-[#e0e0e0] px-4 py-2.5 text-sm font-bold text-[#212121] transition-colors hover:border-black"
+          >
+            Open /dev/ui
+          </Link>
+        </div>
       </div>
     </main>
   );
@@ -80,6 +89,7 @@ function HelloPage() {
 export default function App() {
   return (
     <Routes>
+      <Route path="/dev/ui" element={<DevUiPage />} />
       <Route path="*" element={<HelloPage />} />
     </Routes>
   );
