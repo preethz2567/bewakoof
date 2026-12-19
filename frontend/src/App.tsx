@@ -8,6 +8,7 @@ import { AuthProvider } from "./context/AuthContext";
 import { CartDrawerProvider } from "./context/CartDrawerContext";
 import { CartPage } from "./pages/CartPage";
 import { DevUiPage } from "./pages/DevUiPage";
+import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { OrderDetailPage } from "./pages/OrderDetailPage";
@@ -129,7 +130,8 @@ export default function App() {
       <CartDrawerProvider>
         <CartDrawer />
         <Routes>
-          <Route path="/" element={<HelloPage />} />
+          <Route path="/" element={<HomePage />} />
+          <Route path="/dev/health" element={<HelloPage />} />
           <Route path="/products" element={<ProductListingPage pageTitle="All Products" />} />
           <Route
             path="/men-clothing"
