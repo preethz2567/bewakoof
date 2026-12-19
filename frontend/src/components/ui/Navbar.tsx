@@ -311,7 +311,7 @@ export function Navbar({
         className="relative bg-white"
         onMouseLeave={() => setActiveMenu(null)}
       >
-        <div className="container-bwk flex h-14 items-center justify-between gap-6">
+        <div className="container-bwk flex h-[60px] items-center justify-between gap-6">
           {/* Left: Logo + Nav Links */}
           <div className="flex items-center gap-8">
             <Link to="/" aria-label="Bewakoof home" className="shrink-0">
@@ -319,7 +319,7 @@ export function Navbar({
             </Link>
 
             {variant !== "checkout" && (
-              <nav className="flex items-center gap-6 text-[13px] font-semibold tracking-wider text-[#212121]">
+              <nav className="flex items-center gap-6 text-[13px] font-medium tracking-[0.04em] text-[#212121]">
                 {(["MEN", "WOMEN", "ACCESSORIES"] as const).map((item) => {
                   const path =
                     item === "MEN"
@@ -332,14 +332,14 @@ export function Navbar({
                     <div
                       key={item}
                       onMouseEnter={() => variant === "storefront" && setActiveMenu(item)}
-                      className="relative flex h-14 items-center"
+                      className="relative flex h-[60px] items-center"
                     >
                       <Link
                         to={path}
                         className={[
-                          "border-b-4 py-4 transition-colors",
+                          "border-b-[3px] py-4 transition-colors duration-150",
                           isOpen
-                            ? "border-[#fdd835] text-black"
+                            ? "border-[#fdd835] font-semibold text-black"
                             : "border-transparent hover:border-[#fdd835]",
                         ].join(" ")}
                       >
@@ -367,7 +367,7 @@ export function Navbar({
                       setSearchOpen(true);
                     }}
                     placeholder="Search by product, category or collection"
-                    className="h-9 w-full rounded-[0.375rem] border border-transparent bg-[#eaeaea] pr-3 pl-9 text-xs text-[#212121] placeholder:text-[#757575] focus:border-[#bdbdbd] focus:bg-white focus:outline-none"
+                    className="h-10 w-full rounded-[0.5rem] border border-transparent bg-[#f5f5f5] pr-3 pl-9 text-xs text-[#212121] placeholder:text-[#757575] transition-colors focus:border-[#bdbdbd] focus:bg-white focus:outline-none"
                   />
                 </form>
 

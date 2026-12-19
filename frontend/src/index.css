@@ -79,10 +79,10 @@
   background-color: var(--color-background-primary);
 }
 
-/* Centered desktop container matching 1280px–1440px reference layout */
+/* Centered desktop container matching 1366px–1440px reference layout */
 .container-bwk {
   width: 100%;
-  max-width: 1320px;
+  max-width: 1280px;
   margin-left: auto;
   margin-right: auto;
   padding-left: 24px;

@@ -257,7 +257,7 @@ export function ProductDetailPage() {
                   })}
                 </div>
 
-                <div className="relative aspect-[4/5] flex-1 overflow-hidden rounded-[1rem] bg-[#f5f5f5]">
+                <div className="relative aspect-[4/5] flex-1 overflow-hidden rounded-[0.75rem] bg-[#f5f5f5] shadow-xs">
                   {product.images[activeImageIdx] && !imgErrors[activeImageIdx] ? (
                     <img
                       src={product.images[activeImageIdx].url}
@@ -382,28 +382,35 @@ export function ProductDetailPage() {
                 </div>
 
                 {/* Add to Bag + Wishlist Row */}
-                <div className="flex items-center gap-3 pt-1">
-                  {isVariantInCart ? (
-                    <Button
-                      variant="success"
-                      size="lg"
-                      fullWidth
-                      onClick={() => navigate("/cart")}
-                    >
-                      GO TO BAG →
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="primary"
-                      size="lg"
-                      fullWidth
-                      loading={addToCartMut.isPending}
-                      leftIcon={<ShoppingBag className="h-4 w-4" />}
-                      onClick={handleAddToBag}
-                    >
-                      ADD TO BAG
-                    </Button>
+                <div className="pt-1">
+                  {isVariantInCart && (
+                    <div className="mb-2 flex items-center justify-between rounded-t-[0.5rem] bg-[#6b21a8] px-3.5 py-1.5 text-[11px] font-bold text-white">
+                      <span>Get extra ₹200 OFF on orders above ₹1,499</span>
+                      <span className="tracking-wider uppercase">USE SWAGAT</span>
+                    </div>
                   )}
+                  <div className="flex items-center gap-3">
+                    {isVariantInCart ? (
+                      <Button
+                        variant="success"
+                        size="lg"
+                        fullWidth
+                        onClick={() => navigate("/cart")}
+                      >
+                        GO TO BAG →
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="primary"
+                        size="lg"
+                        fullWidth
+                        loading={addToCartMut.isPending}
+                        leftIcon={<ShoppingBag className="h-4 w-4" />}
+                        onClick={handleAddToBag}
+                      >
+                        ADD TO BAG
+                      </Button>
+                    )}
                   <button
                     type="button"
                     aria-label="Toggle wishlist"
@@ -443,6 +450,7 @@ export function ProductDetailPage() {
                       stroke={wishlisted ? "#ff1744" : "#212121"}
                     />
                   </button>
+                  </div>
                 </div>
 
                 {/* Save Extra Offers */}

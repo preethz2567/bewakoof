@@ -204,7 +204,7 @@ export function ProductListingPage({
             <button
               type="button"
               onClick={() => setSortOpen((o) => !o)}
-              className="flex cursor-pointer items-center gap-2 rounded-[0.375rem] border border-[#e0e0e0] bg-white px-4 py-2 text-xs font-medium text-[#212121] hover:border-[#212121]"
+              className="flex cursor-pointer items-center gap-2 rounded-[0.25rem] border border-[#e0e0e0] bg-white px-4 py-2 text-xs font-medium text-[#212121] transition-colors hover:border-[#bdbdbd]"
             >
               <ArrowUpDown className="h-3.5 w-3.5 text-[#757575]" />
               <span className="text-[#757575]">Sort by :</span>
@@ -243,7 +243,7 @@ export function ProductListingPage({
           <aside className="col-span-3">
             <div className="sticky top-20 space-y-1">
               <div className="flex items-center justify-between border-b border-[#eeeeee] pb-3">
-                <h2 className="text-sm font-bold tracking-wide text-[#212121] uppercase">
+                <h2 className="text-[15px] font-bold tracking-wide text-[#212121]">
                   Filters
                 </h2>
                 {hasActiveFilters && (

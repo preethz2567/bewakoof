@@ -28,14 +28,14 @@ export function ProductCard({
   return (
     <article
       className={[
-        "group flex flex-col overflow-hidden rounded-[0.75rem] border border-[#eeeeee] bg-white transition-shadow duration-200 hover:shadow-[0_6px_12px_rgba(0,0,0,0.08)]",
+        "group flex flex-col overflow-hidden rounded-[0.5rem] border border-transparent bg-white transition-all duration-200 hover:border-[#eeeeee] hover:shadow-[0_6px_16px_rgba(0,0,0,0.08)]",
         className,
       ].join(" ")}
     >
       {/* 4:5 Image Container */}
       <div
         onClick={() => onClick?.(product)}
-        className="relative aspect-[4/5] w-full cursor-pointer overflow-hidden bg-[#f5f5f5]"
+        className="relative aspect-[4/5] w-full cursor-pointer overflow-hidden rounded-[0.5rem] bg-[#f5f5f5]"
       >
         {product.primaryImageUrl && !imgFailed ? (
           <img
@@ -80,7 +80,7 @@ export function ProductCard({
       </div>
 
       {/* Card Body */}
-      <div className="flex flex-1 flex-col p-3">
+      <div className="flex flex-1 flex-col px-1.5 pt-2.5 pb-2">
         <div className="flex items-center justify-between gap-2">
           <span className="truncate text-xs font-bold text-[#212121]">
             {product.brand}
@@ -92,7 +92,7 @@ export function ProductCard({
               e.stopPropagation();
               onToggleWishlist?.(product.id);
             }}
-            className="cursor-pointer rounded-full p-1 text-[#757575] transition-colors hover:bg-[#f5f5f5] hover:text-[#ff1744]"
+            className="cursor-pointer rounded-full p-1 text-[#757575] transition-all duration-150 hover:scale-110 hover:bg-[#f5f5f5] hover:text-[#ff1744]"
           >
             <Heart
               className="h-4 w-4"

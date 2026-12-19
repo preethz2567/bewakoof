@@ -285,11 +285,11 @@ export function CartPage() {
               </div>
 
               {/* Best Offer Card */}
-              <div className="rounded-[0.75rem] border border-[#e9d5ff] bg-[#faf5ff] p-4">
-                <span className="inline-block rounded-full bg-[#f3e8ff] px-2.5 py-0.5 text-[11px] font-bold text-[#6b21a8]">
+              <div className="relative mt-2 rounded-[0.75rem] border border-[#e9d5ff] bg-[#faf5ff] p-4 pt-5">
+                <span className="absolute -top-2.5 left-3 inline-block rounded-full border border-[#e9d5ff] bg-[#f3e8ff] px-2.5 py-0.5 text-[11px] font-bold text-[#6b21a8]">
                   Best offer for you
                 </span>
-                <div className="mt-2 flex items-start justify-between gap-3">
+                <div className="flex items-start justify-between gap-3">
                   <p className="text-xs text-[#212121]">
                     <strong className="text-[#6b21a8]">SWAGAT</strong> — Flat ₹200 OFF on
                     orders above ₹1499
