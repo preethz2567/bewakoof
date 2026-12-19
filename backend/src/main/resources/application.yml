@@ -26,6 +26,14 @@ app:
   cors-origins: ${CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
   jwt-secret: ${JWT_SECRET:bewakoof-rebuilt-dev-secret-key-please-override-in-prod-256bits}
   jwt-expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+  styling:
+    diversity-penalty: 0.22
+    weights:
+      colour-harmony: 0.35
+      style-tag-overlap: 0.30
+      occasion-and-fit: 0.15
+      price-band-proximity: 0.10
+      tiebreaker: 0.10
 
 management:
   endpoints:

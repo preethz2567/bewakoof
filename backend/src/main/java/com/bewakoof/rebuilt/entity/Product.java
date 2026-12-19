@@ -43,8 +43,20 @@ public class Product {
     @JoinColumn(name = "category_id", nullable = false)
     private Category category;
 
-    @Column(length = 64)
+    @Column(length = 16)
+    private String slot;
+
+    @Column(length = 16)
     private String fit;
+
+    @Column(length = 16)
+    private String occasion;
+
+    @ElementCollection
+    @CollectionTable(name = "product_style_tags", joinColumns = @JoinColumn(name = "product_id"))
+    @Column(name = "tag")
+    @Builder.Default
+    private List<String> styleTags = new ArrayList<>();
 
     @Column(length = 64)
     private String pattern;

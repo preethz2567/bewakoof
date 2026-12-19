@@ -28,6 +28,10 @@ public class ProductVariant {
     @Column(name = "color_name", nullable = false, length = 64)
     private String colorName;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "color_id")
+    private ColorInfo color;
+
     @Column(name = "color_hex", nullable = false, length = 7, columnDefinition = "CHAR(7)")
     private String colorHex;
 
