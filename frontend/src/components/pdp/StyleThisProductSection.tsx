@@ -1,17 +1,21 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowRightLeft,
   Check,
   Info,
   Layers,
   Lock,
+  Plus,
   RotateCcw,
+  ShoppingBag,
   Sparkles,
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { fetchProducts } from "../../api/catalog";
 import {
+  addOutfitToCartApi,
   fetchLookAlternatives,
   fetchLooksForProduct,
   rescoreLookApi,
@@ -19,6 +23,11 @@ import {
   type LookItemDto,
   type ScoreBreakdownDto,
 } from "../../api/looks";
+import {
+  CART_QUERY_KEY,
+  useAddToCartMutation,
+  useCartQuery,
+} from "../../hooks/useCartWishlist";
 
 const fmt = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
@@ -104,17 +113,18 @@ function ScoreRing({
 function FlatLayItemCard({
   item,
   featured = false,
+  inCart,
   onSwapClick,
 }: {
   item: LookItemDto;
   featured?: boolean;
+  inCart: boolean;
   onSwapClick?: (item: LookItemDto) => void;
 }) {
   const isPinned = item.pinned;
 
   const content = (
     <>
-      {/* Top Slot + Lock / Swap Badges */}
       <div className="flex items-center justify-between border-b border-[#f5f5f5] bg-[#fafafa] px-3 py-1.5">
         <span className="text-[10px] font-extrabold tracking-wider text-[#212121] uppercase">
           {item.slot}
@@ -131,16 +141,15 @@ function FlatLayItemCard({
               Swap
             </span>
           )}
-          {item.inCart && (
+          {inCart && (
             <span className="inline-flex items-center gap-0.5 rounded bg-[#e8f5e9] px-1.5 py-0.5 text-[9px] font-bold text-[#00a152] uppercase">
               <Check className="h-2.5 w-2.5" />
-              In Bag
+              In your cart
             </span>
           )}
         </div>
       </div>
 
-      {/* Product Image */}
       <div
         className={[
           "relative w-full overflow-hidden bg-[#f5f5f5]",
@@ -165,7 +174,6 @@ function FlatLayItemCard({
         />
       </div>
 
-      {/* Name & Price */}
       <div className="p-3 text-left">
         <p className="text-[10px] font-bold text-[#757575] uppercase">
           {item.brand}
@@ -214,15 +222,24 @@ function FlatLayItemCard({
 }
 
 export function StyleThisProductSection({ productId }: { productId: number }) {
+  const qc = useQueryClient();
   const [activeTabIdx, setActiveTabIdx] = useState(0);
   const [customLooks, setCustomLooks] = useState<Record<string, GeneratedLookDto>>({});
   const [swapTarget, setSwapTarget] = useState<LookItemDto | null>(null);
+  const [selectedVariants, setSelectedVariants] = useState<Record<number, number>>({});
   const [animatePulse, setAnimatePulse] = useState(false);
+  const [outfitToast, setOutfitToast] = useState<string | null>(null);
+  const [showCompleteLook, setShowCompleteLook] = useState(false);
+
+  const { data: cartData } = useCartQuery();
+  const singleAddMut = useAddToCartMutation();
 
   useEffect(() => {
     setCustomLooks({});
     setSwapTarget(null);
     setActiveTabIdx(0);
+    setSelectedVariants({});
+    setShowCompleteLook(false);
   }, [productId]);
 
   const { data, isLoading, isError } = useQuery({
@@ -258,6 +275,12 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
     enabled: Boolean(swapTarget && activeLook),
   });
 
+  const { data: extrasData } = useQuery({
+    queryKey: ["complete-the-look-extras", productId],
+    queryFn: () => fetchProducts({ category: "accessories", page: 0, pageSize: 8 }),
+    enabled: showCompleteLook,
+  });
+
   const rescoreMut = useMutation({
     mutationFn: (nextItemIds: number[]) =>
       rescoreLookApi({
@@ -286,9 +309,88 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
     },
   });
 
+  const showToast = (msg: string) => {
+    setOutfitToast(msg);
+    setTimeout(() => setOutfitToast(null), 4000);
+  };
+
+  const addFullOutfitMut = useMutation({
+    mutationFn: (items: { productId: number; variantId: number }[]) =>
+      addOutfitToCartApi(items),
+    onSuccess: async (res) => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: CART_QUERY_KEY }),
+        qc.invalidateQueries({ queryKey: ["looks", productId] }),
+      ]);
+      const parts: string[] = [];
+      parts.push(`${res.added.length} added`);
+      if (res.skipped.length > 0) {
+        parts.push(`${res.skipped.length} already in your cart`);
+      }
+      if (res.outOfStock.length > 0) {
+        parts.push(`${res.outOfStock.length} out of stock`);
+      }
+      showToast(parts.join(", "));
+      setShowCompleteLook(true);
+    },
+    onError: (err) => {
+      showToast(err instanceof Error ? err.message : "Could not add outfit");
+    },
+  });
+
   if (isError) {
     return null;
   }
+
+  const getChosenVariantId = (item: LookItemDto): number | null => {
+    if (selectedVariants[item.productId]) {
+      return selectedVariants[item.productId];
+    }
+    if (item.defaultVariantId) {
+      return item.defaultVariantId;
+    }
+    const firstInStock = item.availableSizes?.find((s) => s.stockQty > 0);
+    return firstInStock?.variantId ?? item.availableSizes?.[0]?.variantId ?? null;
+  };
+
+  const isVariantInCart = (variantId: number | null, fallbackInCart: boolean) => {
+    if (!variantId) return fallbackInCart;
+    if (cartData?.items) {
+      return cartData.items.some((ci) => ci.variantId === variantId);
+    }
+    return fallbackInCart;
+  };
+
+  const handleAddFullOutfit = () => {
+    if (!activeLook) return;
+    const payload = activeLook.items
+      .map((item) => ({
+        productId: item.productId,
+        variantId: getChosenVariantId(item),
+      }))
+      .filter((x): x is { productId: number; variantId: number } => x.variantId !== null);
+
+    if (payload.length === 0) return;
+    addFullOutfitMut.mutate(payload);
+  };
+
+  const handleAddSingleItem = (item: LookItemDto) => {
+    const variantId = getChosenVariantId(item);
+    if (!variantId) return;
+    singleAddMut.mutate(
+      { variantId, quantity: 1 },
+      {
+        onSuccess: () => {
+          qc.invalidateQueries({ queryKey: ["looks", productId] });
+          showToast(`1 added (${item.title}) — already in your cart items preserved`);
+          setShowCompleteLook(true);
+        },
+        onError: (err) => {
+          showToast(err instanceof Error ? err.message : "Could not add item");
+        },
+      }
+    );
+  };
 
   const handleSelectAlternative = (newProductId: number) => {
     if (!activeLook || !swapTarget) return;
@@ -321,8 +423,23 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
     ) ?? 0;
   const totalSavings = Math.max(0, totalMrp - (activeLook?.totalPrice ?? 0));
 
+  const cartProductIds = new Set((cartData?.items ?? []).map((i) => i.productId));
+  const lookProductIds = new Set(currentItemIds);
+  const suggestedExtras = (extrasData?.items ?? [])
+    .filter((p) => !lookProductIds.has(p.id) && !cartProductIds.has(p.id))
+    .slice(0, 3);
+
   return (
     <section className="mt-14 border-t border-[#eeeeee] pt-10">
+      {outfitToast && (
+        <div className="fixed right-6 bottom-6 z-50 flex items-center gap-2.5 rounded-[0.75rem] border border-[#00c853] bg-[#212121] px-5 py-3.5 text-xs font-bold text-white shadow-2xl">
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#00c853] text-black">
+            <Check className="h-3.5 w-3.5" />
+          </span>
+          <span>{outfitToast}</span>
+        </div>
+      )}
+
       {/* Section Header */}
       <div className="flex items-end justify-between gap-6">
         <div>
@@ -334,8 +451,8 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
             One Product, Multiple Looks
           </h2>
           <p className="mt-1 text-xs text-[#757575]">
-            Click any partner piece to swap it with ranked alternatives and see the
-            score update live.
+            Pick your sizes, swap partner pieces, or add the full outfit to your
+            bag in one click.
           </p>
         </div>
 
@@ -351,7 +468,6 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
             </button>
           )}
 
-          {/* 4 Look Template Tabs */}
           <div className="inline-flex rounded-[0.5rem] border border-[#e0e0e0] bg-[#fafafa] p-1">
             {(looks.length > 0
               ? looks.map((l) => l.templateName)
@@ -396,7 +512,7 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
       {/* Flat-Lay Board + Sticky Summary */}
       {!isLoading && activeLook && (
         <div className="mt-6 grid grid-cols-12 items-start gap-8">
-          {/* Left: Flat-Lay Board with Pinned Product in Centre */}
+          {/* Left: Flat-Lay Board */}
           <div className="col-span-8 space-y-5">
             <div
               className="rounded-[1rem] border border-[#e0e0e0] p-6"
@@ -422,27 +538,41 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
               </div>
 
               <div className="grid grid-cols-12 items-center gap-5">
-                {/* Left Partner Slot */}
                 <div className="col-span-3 space-y-4">
                   {leftPartner && (
                     <FlatLayItemCard
                       item={leftPartner}
+                      inCart={isVariantInCart(
+                        getChosenVariantId(leftPartner),
+                        leftPartner.inCart
+                      )}
                       onSwapClick={setSwapTarget}
                     />
                   )}
                 </div>
 
-                {/* Centre Pinned Hero Product */}
                 <div className="col-span-6">
-                  {pinnedItem && <FlatLayItemCard item={pinnedItem} featured />}
+                  {pinnedItem && (
+                    <FlatLayItemCard
+                      item={pinnedItem}
+                      featured
+                      inCart={isVariantInCart(
+                        getChosenVariantId(pinnedItem),
+                        pinnedItem.inCart
+                      )}
+                    />
+                  )}
                 </div>
 
-                {/* Right Partner Slots */}
                 <div className="col-span-3 space-y-4">
                   {rightPartners.map((partner) => (
                     <FlatLayItemCard
                       key={partner.productId}
                       item={partner}
+                      inCart={isVariantInCart(
+                        getChosenVariantId(partner),
+                        partner.inCart
+                      )}
                       onSwapClick={setSwapTarget}
                     />
                   ))}
@@ -459,7 +589,7 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
                 {activeLook.reasons.map((reason) => (
                   <span
                     key={reason}
-                    className="rounded-full border border-[#e9d5ff] bg-[#faf5ff] px-3 py-1 text-xs font-semibold text-[#6b21a8] transition-all duration-300"
+                    className="rounded-full border border-[#e9d5ff] bg-[#faf5ff] px-3 py-1 text-xs font-semibold text-[#6b21a8]"
                   >
                     {reason}
                   </span>
@@ -475,10 +605,10 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
                     <span
                       key={hex}
                       title={hex}
-                      className="inline-flex items-center gap-1 rounded-full border border-[#e0e0e0] bg-[#fafafa] py-0.5 pr-2 pl-1 text-[10px] font-semibold text-[#424242] transition-all duration-300"
+                      className="inline-flex items-center gap-1 rounded-full border border-[#e0e0e0] bg-[#fafafa] py-0.5 pr-2 pl-1 text-[10px] font-semibold text-[#424242]"
                     >
                       <span
-                        className="h-3.5 w-3.5 rounded-full border border-black/10 transition-colors duration-300"
+                        className="h-3.5 w-3.5 rounded-full border border-black/10"
                         style={{ backgroundColor: hex }}
                       />
                       {hex}
@@ -487,9 +617,64 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
                 </div>
               </div>
             </div>
+
+            {/* Complete the Look Row (shown after adding) */}
+            {showCompleteLook && suggestedExtras.length > 0 && (
+              <div className="rounded-[1rem] border border-[#fdd835] bg-[#fffef5] p-5">
+                <div className="mb-3 flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm font-extrabold tracking-wide text-[#212121] uppercase">
+                      Complete the Look
+                    </h3>
+                    <p className="text-[11px] text-[#757575]">
+                      Suggested extras to finish this outfit
+                    </p>
+                  </div>
+                  <Link
+                    to="/cart"
+                    className="text-xs font-bold text-[#207bb4] hover:underline"
+                  >
+                    Go to Bag →
+                  </Link>
+                </div>
+
+                <div className="grid grid-cols-3 gap-4">
+                  {suggestedExtras.map((extra) => (
+                    <div
+                      key={extra.id}
+                      className="flex items-center gap-3 rounded-[0.75rem] border border-[#e0e0e0] bg-white p-2.5"
+                    >
+                      <Link
+                        to={`/products/${extra.id}`}
+                        className="h-16 w-14 shrink-0 overflow-hidden rounded bg-[#f5f5f5]"
+                      >
+                        {extra.primaryImageUrl && (
+                          <img
+                            src={extra.primaryImageUrl}
+                            alt={extra.title}
+                            className="h-full w-full object-cover"
+                          />
+                        )}
+                      </Link>
+                      <div className="min-w-0 flex-1">
+                        <Link
+                          to={`/products/${extra.id}`}
+                          className="line-clamp-2 text-[11px] font-bold text-[#212121] hover:underline"
+                        >
+                          {extra.title}
+                        </Link>
+                        <p className="mt-0.5 text-xs font-extrabold text-[#212121]">
+                          {fmt(extra.sellingPrice)}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Right: Sticky Summary with Live Total */}
+          {/* Right: Sticky Summary with Size Selectors, Per-Item Add & Add Full Outfit */}
           <aside className="sticky top-24 col-span-4 rounded-[1rem] border border-[#e0e0e0] bg-white p-5 shadow-[0_6px_16px_rgba(0,0,0,0.06)]">
             <div className="flex items-center justify-between border-b border-[#eeeeee] pb-4">
               <div>
@@ -506,51 +691,105 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
               />
             </div>
 
-            {/* Itemized Breakdown */}
-            <div className="mt-4 divide-y divide-[#f5f5f5]">
-              {activeLook.items.map((item) => (
-                <div
-                  key={item.productId}
-                  className="flex items-center justify-between gap-3 py-2.5 text-xs"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-bold text-[#757575] uppercase">
-                        {item.slot}
+            {/* Itemized Breakdown with Size Selector & Per-Item Add */}
+            <div className="mt-3 divide-y divide-[#f5f5f5]">
+              {activeLook.items.map((item) => {
+                const chosenVariantId = getChosenVariantId(item);
+                const itemInCart = isVariantInCart(chosenVariantId, item.inCart);
+                const sizes = item.availableSizes ?? [];
+
+                return (
+                  <div key={item.productId} className="py-3 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-bold text-[#757575] uppercase">
+                            {item.slot}
+                          </span>
+                          {item.pinned ? (
+                            <span className="inline-flex items-center gap-0.5 rounded bg-[#fff9c4] px-1.5 py-0.5 text-[9px] font-bold text-[#212121]">
+                              <Lock className="h-2.5 w-2.5" />
+                              LOCKED
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setSwapTarget(item)}
+                              className="cursor-pointer text-[10px] font-bold text-[#207bb4] hover:underline"
+                            >
+                              Swap
+                            </button>
+                          )}
+                        </div>
+                        <Link
+                          to={`/products/${item.productId}`}
+                          className="mt-0.5 block truncate font-semibold text-[#212121] hover:underline"
+                        >
+                          {item.title}
+                        </Link>
+                      </div>
+                      <span className="shrink-0 font-bold text-[#212121]">
+                        {fmt(item.sellingPrice)}
                       </span>
-                      {item.pinned ? (
-                        <span className="inline-flex items-center gap-0.5 rounded bg-[#fff9c4] px-1.5 py-0.5 text-[9px] font-bold text-[#212121]">
-                          <Lock className="h-2.5 w-2.5" />
-                          LOCKED
+                    </div>
+
+                    {/* Size Selector + Per-item Add / In your cart */}
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      {sizes.length > 0 ? (
+                        <select
+                          aria-label={`Select size for ${item.title}`}
+                          value={chosenVariantId ?? ""}
+                          onChange={(e) =>
+                            setSelectedVariants((prev) => ({
+                              ...prev,
+                              [item.productId]: Number(e.target.value),
+                            }))
+                          }
+                          className="h-7 cursor-pointer rounded border border-[#e0e0e0] bg-[#fafafa] px-2 text-[11px] font-semibold text-[#212121] focus:border-[#212121] focus:outline-none"
+                        >
+                          {sizes.map((sz) => (
+                            <option
+                              key={sz.variantId}
+                              value={sz.variantId}
+                              disabled={sz.stockQty <= 0}
+                            >
+                              Size: {sz.sizeLabel}
+                              {sz.stockQty <= 0 ? " (Out)" : ""}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="text-[11px] text-[#757575]">
+                          Size: {item.sizeLabel ?? "One Size"}
+                        </span>
+                      )}
+
+                      {itemInCart ? (
+                        <span className="inline-flex items-center gap-1 rounded bg-[#e8f5e9] px-2 py-1 text-[10px] font-bold text-[#00a152]">
+                          <Check className="h-3 w-3" />
+                          In your cart
                         </span>
                       ) : (
                         <button
                           type="button"
-                          onClick={() => setSwapTarget(item)}
-                          className="cursor-pointer text-[10px] font-bold text-[#207bb4] hover:underline"
+                          disabled={singleAddMut.isPending || !chosenVariantId}
+                          onClick={() => handleAddSingleItem(item)}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded border border-[#212121] bg-white px-2.5 py-1 text-[10px] font-bold text-[#212121] transition hover:bg-[#212121] hover:text-white disabled:opacity-50"
                         >
-                          Swap
+                          <Plus className="h-3 w-3" />
+                          Add
                         </button>
                       )}
                     </div>
-                    <Link
-                      to={`/products/${item.productId}`}
-                      className="block truncate font-semibold text-[#212121] hover:underline"
-                    >
-                      {item.title}
-                    </Link>
                   </div>
-                  <span className="shrink-0 font-bold text-[#212121]">
-                    {fmt(item.sellingPrice)}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Live Total */}
             <div
               className={[
-                "mt-4 rounded-[0.75rem] border p-4 transition-all duration-300",
+                "mt-3 rounded-[0.75rem] border p-4 transition-all duration-300",
                 animatePulse
                   ? "border-[#00c853] bg-[#e8f5e9]"
                   : "border-[#eeeeee] bg-[#fafafa]",
@@ -560,7 +799,7 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
                 <span className="text-xs font-bold text-[#757575] uppercase">
                   Complete Look Total ({activeLook.items.length} items)
                 </span>
-                <span className="text-xl font-extrabold text-[#212121] transition-transform duration-300">
+                <span className="text-xl font-extrabold text-[#212121]">
                   {fmt(activeLook.totalPrice)}
                 </span>
               </div>
@@ -570,6 +809,17 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
                 </p>
               )}
             </div>
+
+            {/* Add Full Outfit Button */}
+            <button
+              type="button"
+              disabled={addFullOutfitMut.isPending}
+              onClick={handleAddFullOutfit}
+              className="mt-4 flex w-full cursor-pointer items-center justify-center gap-2 rounded-[0.5rem] bg-[#fdd835] py-3 text-xs font-extrabold tracking-wider text-black uppercase shadow-xs transition hover:bg-[#fbc02d] disabled:opacity-60"
+            >
+              <ShoppingBag className="h-4 w-4" />
+              {addFullOutfitMut.isPending ? "Adding Outfit..." : "Add full outfit"}
+            </button>
           </aside>
         </div>
       )}
@@ -603,9 +853,9 @@ export function StyleThisProductSection({ productId }: { productId: number }) {
               {fmt(swapTarget.sellingPrice)})
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 space-y-3">
+            <div className="flex-1 space-y-3 overflow-y-auto p-5">
               {altLoading && (
-                <div className="space-y-3 animate-pulse">
+                <div className="animate-pulse space-y-3">
                   {Array.from({ length: 4 }).map((_, i) => (
                     <div key={i} className="h-24 rounded-[0.75rem] bg-[#eeeeee]" />
                   ))}

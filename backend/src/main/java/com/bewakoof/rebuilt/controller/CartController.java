@@ -1,6 +1,8 @@
 package com.bewakoof.rebuilt.controller;
 
 import com.bewakoof.rebuilt.dto.AddCartItemRequest;
+import com.bewakoof.rebuilt.dto.AddOutfitRequest;
+import com.bewakoof.rebuilt.dto.AddOutfitResponse;
 import com.bewakoof.rebuilt.dto.ApiErrorResponse;
 import com.bewakoof.rebuilt.dto.CartResponse;
 import com.bewakoof.rebuilt.dto.UpdateCartItemRequest;
@@ -66,6 +68,27 @@ public class CartController {
     ) {
         Long userId = principal != null ? principal.getUserId() : null;
         return cartService.addItem(resolveSession(sessionId, principal), userId, request);
+    }
+
+    @PostMapping("/outfit")
+    @Operation(
+            summary = "Add full outfit to cart",
+            description = "Adds only outfit items not already in the cart (same variant) in one transactional call with stock checks."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Outfit processed with added, skipped, and outOfStock lists"),
+            @ApiResponse(responseCode = "400", description = "Invalid outfit payload",
+                    content = @Content(schema = @Schema(implementation = ApiErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Variant not found",
+                    content = @Content(schema = @Schema(implementation = ApiErrorResponse.class)))
+    })
+    public AddOutfitResponse addOutfit(
+            @RequestHeader(value = "X-Session-Id", required = false) String sessionId,
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody AddOutfitRequest request
+    ) {
+        Long userId = principal != null ? principal.getUserId() : null;
+        return cartService.addOutfit(resolveSession(sessionId, principal), userId, request);
     }
 
     @PatchMapping("/items/{id}")

@@ -10,6 +10,7 @@ import com.bewakoof.rebuilt.dto.LookDtos.LookResponse;
 import com.bewakoof.rebuilt.dto.LookDtos.RescoreRequest;
 import com.bewakoof.rebuilt.dto.LookDtos.RescoreResponse;
 import com.bewakoof.rebuilt.dto.LookDtos.ScoreBreakdown;
+import com.bewakoof.rebuilt.dto.LookDtos.SizeOption;
 import com.bewakoof.rebuilt.entity.ColorInfo;
 import com.bewakoof.rebuilt.entity.Product;
 import com.bewakoof.rebuilt.entity.ProductVariant;
@@ -760,6 +761,18 @@ public class LookService {
                 ? product.getImages().get(0).getUrl()
                 : null;
 
+        String targetColor = defVariant != null ? defVariant.getColorName() : null;
+        List<SizeOption> sizeOptions = (product.getVariants() != null)
+                ? product.getVariants().stream()
+                        .filter(v -> targetColor == null || targetColor.equalsIgnoreCase(v.getColorName()))
+                        .map(v -> SizeOption.builder()
+                                .variantId(v.getId())
+                                .sizeLabel(v.getSizeLabel())
+                                .stockQty(v.getStockQty())
+                                .build())
+                        .toList()
+                : List.of();
+
         return LookItem.builder()
                 .slot(normalizeSlot(product.getSlot()))
                 .pinned(pinned)
@@ -777,6 +790,7 @@ public class LookService {
                 .fit(product.getFit())
                 .occasion(product.getOccasion())
                 .styleTags(product.getStyleTags() != null ? List.copyOf(product.getStyleTags()) : List.of())
+                .availableSizes(sizeOptions)
                 .build();
     }
 

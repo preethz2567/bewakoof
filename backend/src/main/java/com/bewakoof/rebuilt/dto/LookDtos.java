@@ -58,6 +58,17 @@ public class LookDtos {
         private String fit;
         private String occasion;
         private List<String> styleTags;
+        private List<SizeOption> availableSizes;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class SizeOption {
+        private Long variantId;
+        private String sizeLabel;
+        private Integer stockQty;
     }
 
     @Data

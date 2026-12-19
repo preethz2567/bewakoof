@@ -20,6 +20,11 @@ export interface LookItemDto {
   fit?: string | null;
   occasion?: string | null;
   styleTags: string[];
+  availableSizes?: {
+    variantId: number;
+    sizeLabel: string;
+    stockQty: number;
+  }[];
 }
 
 export interface ScoreBreakdownDto {
@@ -39,6 +44,33 @@ export interface GeneratedLookDto {
   scoreBreakdown: ScoreBreakdownDto;
   palette: string[];
   reasons: string[];
+}
+
+export interface AddOutfitResponseDto {
+  added: {
+    productId: number;
+    variantId: number;
+    title: string;
+    sizeLabel: string;
+    colorName: string;
+    reason: string;
+  }[];
+  skipped: {
+    productId: number;
+    variantId: number;
+    title: string;
+    sizeLabel: string;
+    colorName: string;
+    reason: string;
+  }[];
+  outOfStock: {
+    productId: number;
+    variantId: number;
+    title: string;
+    sizeLabel: string;
+    colorName: string;
+    reason: string;
+  }[];
 }
 
 export interface LookResponseDto {
@@ -70,6 +102,33 @@ export interface RescoreResponseDto {
   scoreBreakdown: ScoreBreakdownDto;
   palette: string[];
   reasons: string[];
+}
+
+export interface AddOutfitResponseDto {
+  added: {
+    productId: number;
+    variantId: number;
+    title: string;
+    sizeLabel: string;
+    colorName: string;
+    reason: string;
+  }[];
+  skipped: {
+    productId: number;
+    variantId: number;
+    title: string;
+    sizeLabel: string;
+    colorName: string;
+    reason: string;
+  }[];
+  outOfStock: {
+    productId: number;
+    variantId: number;
+    title: string;
+    sizeLabel: string;
+    colorName: string;
+    reason: string;
+  }[];
 }
 
 function lookHeaders(): HeadersInit {
@@ -137,4 +196,22 @@ export async function rescoreLookApi(payload: {
     throw new Error(err?.message ?? `Failed to rescore look (${res.status})`);
   }
   return res.json() as Promise<RescoreResponseDto>;
+}
+
+export async function addOutfitToCartApi(
+  items: { productId: number; variantId: number }[]
+): Promise<AddOutfitResponseDto> {
+  const res = await fetch(`${API_BASE_URL}/api/cart/outfit`, {
+    method: "POST",
+    headers: {
+      ...lookHeaders(),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ items }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => null);
+    throw new Error(err?.message ?? `Failed to add outfit (${res.status})`);
+  }
+  return res.json() as Promise<AddOutfitResponseDto>;
 }

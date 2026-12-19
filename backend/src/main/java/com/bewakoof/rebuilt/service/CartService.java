@@ -1,6 +1,8 @@
 package com.bewakoof.rebuilt.service;
 
 import com.bewakoof.rebuilt.dto.AddCartItemRequest;
+import com.bewakoof.rebuilt.dto.AddOutfitRequest;
+import com.bewakoof.rebuilt.dto.AddOutfitResponse;
 import com.bewakoof.rebuilt.dto.CartResponse;
 import com.bewakoof.rebuilt.dto.UpdateCartItemRequest;
 import com.bewakoof.rebuilt.entity.Cart;
@@ -112,6 +114,85 @@ public class CartService {
         cartRepository.save(cart);
 
         return buildCartResponse(sessionId, cartItemRepository.findByCartId(cart.getId()));
+    }
+
+    @Transactional
+    public AddOutfitResponse addOutfit(String sessionId, Long userId, AddOutfitRequest request) {
+        Cart cart = findOrCreateCart(sessionId, userId);
+
+        List<AddOutfitResponse.OutfitItemResult> added = new java.util.ArrayList<>();
+        List<AddOutfitResponse.OutfitItemResult> skipped = new java.util.ArrayList<>();
+        List<AddOutfitResponse.OutfitItemResult> outOfStock = new java.util.ArrayList<>();
+
+        java.util.Set<Long> seenVariantIds = new java.util.HashSet<>();
+        for (AddOutfitRequest.OutfitItemInput itemReq : request.getItems()) {
+            if (!seenVariantIds.add(itemReq.getVariantId())) {
+                continue;
+            }
+
+            ProductVariant variant = variantRepository.findByIdForUpdate(itemReq.getVariantId())
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Variant with id " + itemReq.getVariantId() + " not found"));
+
+            String title = variant.getProduct() != null ? variant.getProduct().getTitle() : "";
+            Long resolvedProductId = variant.getProduct() != null
+                    ? variant.getProduct().getId()
+                    : itemReq.getProductId();
+
+            CartItem existing = cartItemRepository.findByCartIdAndVariantId(cart.getId(), variant.getId())
+                    .orElse(null);
+
+            if (existing != null) {
+                skipped.add(AddOutfitResponse.OutfitItemResult.builder()
+                        .productId(resolvedProductId)
+                        .variantId(variant.getId())
+                        .title(title)
+                        .sizeLabel(variant.getSizeLabel())
+                        .colorName(variant.getColorName())
+                        .reason("Already in your cart")
+                        .build());
+                continue;
+            }
+
+            if (variant.getStockQty() == null || variant.getStockQty() < 1) {
+                outOfStock.add(AddOutfitResponse.OutfitItemResult.builder()
+                        .productId(resolvedProductId)
+                        .variantId(variant.getId())
+                        .title(title)
+                        .sizeLabel(variant.getSizeLabel())
+                        .colorName(variant.getColorName())
+                        .reason("Out of stock")
+                        .build());
+                continue;
+            }
+
+            cartItemRepository.save(CartItem.builder()
+                    .cart(cart)
+                    .variant(variant)
+                    .quantity(1)
+                    .createdAt(Instant.now())
+                    .build());
+
+            added.add(AddOutfitResponse.OutfitItemResult.builder()
+                    .productId(resolvedProductId)
+                    .variantId(variant.getId())
+                    .title(title)
+                    .sizeLabel(variant.getSizeLabel())
+                    .colorName(variant.getColorName())
+                    .reason("Added to cart")
+                    .build());
+        }
+
+        if (!added.isEmpty()) {
+            cart.setUpdatedAt(Instant.now());
+            cartRepository.save(cart);
+        }
+
+        return AddOutfitResponse.builder()
+                .added(added)
+                .skipped(skipped)
+                .outOfStock(outOfStock)
+                .build();
     }
 
     @Transactional
